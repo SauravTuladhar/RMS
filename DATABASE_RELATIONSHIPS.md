@@ -1,0 +1,94 @@
+# Database Relationships
+
+## Tenancy
+
+Every table (directly or via a denormalized column) carries `restaurant_id`, which
+traces back to `restaurants.id`. There is no cross-restaurant foreign key anywhere in
+the schema — a row can only ever point at other rows within the same restaurant, and
+RLS (see [RLS_POLICIES.md](./RLS_POLICIES.md)) enforces that no query can read or write
+across that boundary.
+
+```
+restaurants
+  └─ profiles            (restaurant_id, role)
+  └─ restaurant_settings (1:1 — tax %, service charge %, sequence counters)
+  └─ restaurant_tables
+  └─ menu_categories
+  │    └─ menu_items
+  │         ├─ menu_item_variants
+  │         ├─ menu_item_addons
+  │         └─ recipes ──► inventory_ingredients ◄── purchases ◄── suppliers
+  └─ discounts
+  └─ orders
+  └─ notifications
+  └─ expenses
+  └─ audit_logs
+```
+
+## The order lifecycle
+
+```
+restaurant_tables (AVAILABLE)
+        │  create_order_with_items()
+        ▼
+     orders (OPEN) ──1:1──► order_batches #1 ──1:N──► order_items (NEW × n)
+        │                                                   │
+        │  add_order_batch()                                │ update_order_item_status()
+        ▼                                                    ▼
+     order_batches #2 (new items only) ──1:N──► order_items  order_item_status_history
+        │                                           │
+        │                       recompute_order_status()
+        ▼                                           ▼
+     orders.order_status ◄── derived from all non-cancelled order_items' statuses
+        │  request_bill()
+        ▼
+     orders (BILL_REQUESTED) ── restaurant_tables (BILL_REQUESTED)
+        │  generate_invoice()
+        ▼
+     invoices (UNPAID) ──1:N──► invoice_items (frozen price snapshot)
+        │  record_payment() × N (partial/split)
+        ▼
+     payments (1:N per invoice) ──► invoices.payment_status → PAID
+        │  (on full payment)
+        ▼
+     orders (COMPLETED) + deduct_inventory_for_order() (idempotent)
+        │  close_table()
+        ▼
+     restaurant_tables (AVAILABLE again)
+```
+
+Key relationships enforced by foreign keys + constraints, not just application logic:
+
+- `orders.table_id → restaurant_tables.id`, but only for `DINE_IN` orders
+  (`check (order_type = 'DINE_IN' or table_id is null)`).
+- `order_items.order_batch_id → order_batches.id → order_items.order_id`'s own
+  `order_id` — an item is always traceable to exactly one batch and one order; both
+  also carry the order's `restaurant_id` directly (denormalized, trigger-filled).
+- `invoices.order_id` is `unique` — exactly one invoice per order, ever (re-issuing
+  isn't modeled as a new row; a correction would be a future "credit note" feature).
+- `payments.invoice_id → invoices.id`, many payments per invoice (partial/split).
+- `payment_refunds.payment_id → payments.id` — a refund always traces back to the
+  specific payment it reverses, not just "the invoice."
+
+## Menu pricing vs. historical invoices
+
+`menu_items.base_price` / `menu_item_variants.price` can change at any time via the
+admin menu management screens (a later phase). This never affects:
+
+- an existing `order_items` row (its `unit_price` was captured at order time), or
+- an existing `invoices`/`invoice_items` row (captured again, independently, at
+  invoice-generation time, along with the restaurant's tax/service-charge percentages
+  as they stood *then*).
+
+This is what makes historical invoices immutable with respect to later menu or
+settings edits, per spec section 11.
+
+## Inventory consumption
+
+`recipes` is the many-to-many join between `menu_items` and `inventory_ingredients`
+(with a `quantity_required` per unit sold). When an order is fully paid,
+`deduct_inventory_for_order()` walks every non-cancelled `order_items` row, joins to
+`recipes` on `menu_item_id`, and writes one `inventory_transactions` row per
+`(order_item, ingredient)` pair — guarded by a partial unique index so re-running the
+deduction (e.g. if `record_payment` were ever retried) is a no-op rather than a double
+deduction.
