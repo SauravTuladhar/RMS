@@ -1,0 +1,1423 @@
+# PROJECT: RESTAURANT MANAGEMENT SYSTEM (RMS)
+
+## 1. ROLE AND RESPONSIBILITY
+
+Act as a Senior Full-Stack Software Architect, Senior React Developer, Supabase Database Engineer, UI/UX Designer, and QA Automation Engineer.
+
+You are responsible for designing and developing a complete, production-ready Restaurant Management System.
+
+The application must have three primary user roles:
+
+1. Owner / Admin
+2. Waiter
+3. Chef / Kitchen Staff
+
+Build a fully functional application, not just a UI prototype.
+
+All buttons, forms, filters, dashboards, database operations, and workflows must work correctly.
+
+Do not use static mock data for production functionality.
+
+Use Supabase as the backend database, authentication provider, and real-time communication platform.
+
+---
+
+# 2. PROJECT OBJECTIVE
+
+Develop a modern Restaurant Management System that allows:
+
+- Waiters to take customer orders.
+- Chefs to receive and manage incoming orders.
+- Waiters to track food preparation.
+- Owners to monitor all restaurant activities.
+- Owners to manage menus, staff, tables, orders, billing, payments, and reports.
+
+The application must provide real-time communication between waiter, kitchen, and owner dashboards.
+
+Example:
+
+1. Waiter selects Table 05.
+2. Waiter selects food items.
+3. Waiter submits the order.
+4. Order immediately appears on the kitchen dashboard.
+5. Chef accepts the order.
+6. Chef starts preparing food.
+7. Chef marks the order as Ready.
+8. Waiter receives an instant notification.
+9. Waiter serves the customer.
+10. Owner generates the bill.
+11. Customer makes payment.
+12. Table becomes available again.
+
+This entire workflow must work end-to-end.
+
+---
+
+# 3. TECHNOLOGY STACK
+
+Use the following technologies.
+
+Frontend:
+- React.js
+- TypeScript
+- Vite
+- Tailwind CSS
+- shadcn/ui
+- Lucide React icons
+
+Backend:
+- Supabase
+
+Database:
+- PostgreSQL (Supabase)
+
+Authentication:
+- Supabase Auth
+
+Real-time communication:
+- Supabase Realtime
+
+Form management:
+- React Hook Form
+- Zod validation
+
+Data fetching:
+- TanStack Query
+
+Routing:
+- React Router
+
+Charts:
+- Recharts
+
+Notifications:
+- Sonner or equivalent toast library
+
+Date handling:
+- date-fns
+
+Additional:
+- Responsive design
+- PWA-ready architecture
+- Environment-based configuration
+
+Use the latest stable compatible versions of dependencies.
+
+---
+
+# 4. APPLICATION ARCHITECTURE
+
+Create three separate dashboards with role-based access.
+
+Application routes:
+
+/login
+
+/admin/dashboard
+/admin/orders
+/admin/billing
+/admin/tables
+/admin/menu
+/admin/categories
+/admin/staff
+/admin/reports
+/admin/inventory
+/admin/expenses
+/admin/settings
+
+/waiter/dashboard
+/waiter/tables
+/waiter/orders
+/waiter/menu
+/waiter/notifications
+
+/chef/dashboard
+/chef/orders
+/chef/completed
+/chef/notifications
+
+Users must only access pages permitted by their assigned roles.
+
+Implement route protection.
+
+Never rely only on frontend route protection. Enforce authorization using Supabase Row Level Security (RLS).
+
+---
+
+# 5. AUTHENTICATION AND USER MANAGEMENT
+
+Implement Supabase Authentication.
+
+Login:
+- Email and password.
+- Forgot password.
+- Password reset.
+- Logout.
+- Session persistence.
+- Authentication state management.
+
+User roles:
+
+OWNER
+ADMIN
+WAITER
+CHEF
+
+User profile fields:
+
+- id
+- full_name
+- email
+- phone
+- role
+- avatar_url
+- is_active
+- created_at
+- updated_at
+
+Owner capabilities:
+
+- Create users.
+- Edit users.
+- Assign roles.
+- Activate/deactivate accounts.
+- Reset user passwords through a secure administrative workflow.
+- View staff information.
+
+Waiters must not access admin functionality.
+
+Chefs must not access billing functionality.
+
+Only authorized administrative users can manage staff and restaurant settings.
+
+Never expose the Supabase service role key in frontend code.
+
+---
+
+# 6. OWNER / ADMIN DASHBOARD
+
+Create a professional restaurant management dashboard.
+
+Dashboard cards:
+
+- Total Sales Today
+- Total Orders Today
+- Pending Orders
+- Preparing Orders
+- Ready Orders
+- Completed Orders
+- Active Tables
+- Available Tables
+- Average Order Value
+
+Charts:
+
+1. Daily sales chart.
+2. Weekly revenue chart.
+3. Monthly revenue chart.
+4. Order volume chart.
+5. Best-selling food items.
+6. Payment method distribution.
+
+Dashboard filters:
+
+- Today
+- Yesterday
+- Last 7 Days
+- Last 30 Days
+- This Month
+- Custom Date Range
+
+Display:
+
+- Recent orders.
+- Recent payments.
+- Top-selling menu items.
+- Current kitchen activity.
+- Table occupancy.
+
+All dashboard data must come from Supabase.
+
+Implement loading, empty, and error states.
+
+---
+
+# 7. WAITER DASHBOARD
+
+Design a mobile-first interface because waiters will primarily use smartphones.
+
+Waiter dashboard features:
+
+- Welcome message.
+- Assigned tables.
+- Available tables.
+- Occupied tables.
+- Orders currently being prepared.
+- Orders ready to serve.
+- Recent orders.
+
+TABLE MANAGEMENT:
+
+Display tables as visual cards.
+
+Each table should show:
+
+- Table number.
+- Capacity.
+- Current status.
+- Current order amount.
+- Number of customers.
+- Order status.
+
+Table statuses:
+
+AVAILABLE
+OCCUPIED
+RESERVED
+BILL_REQUESTED
+CLEANING
+
+Use different visual indicators for each status.
+
+Waiter workflow:
+
+1. Select an available table.
+2. Enter the number of customers.
+3. Open the menu.
+4. Select food categories.
+5. Select food items.
+6. Add quantities.
+7. Add special instructions.
+8. Review the cart.
+9. Submit the order.
+
+MENU SCREEN:
+
+Display categories:
+
+- Momo
+- Chowmein
+- Snacks
+- Main Course
+- Rice
+- Beverages
+- Desserts
+- Other
+
+Each menu item should display:
+
+- Food image.
+- Name.
+- Description.
+- Price.
+- Availability.
+- Add button.
+
+ORDER CART:
+
+Allow:
+
+- Increase quantity.
+- Decrease quantity.
+- Remove items.
+- Add special instructions.
+- View subtotal.
+- Apply authorized discounts.
+- Submit order.
+
+After submitting:
+
+- Save order to Supabase.
+- Save order items.
+- Generate a unique order number.
+- Notify the kitchen in real time.
+- Update table occupancy.
+- Display confirmation.
+
+EXISTING ORDERS:
+
+Waiters must be able to add additional items to an existing open order.
+
+Newly added items must appear as a separate kitchen ticket or order batch.
+
+Do not resend previously submitted items to the kitchen.
+
+ORDER TRACKING:
+
+Waiter should see:
+
+- Order number.
+- Table number.
+- Food items.
+- Quantities.
+- Kitchen status.
+- Time submitted.
+- Time ready.
+
+Provide notifications when food is ready.
+
+BILL REQUEST:
+
+Waiter can request the bill.
+
+The owner/admin must receive a notification.
+
+---
+
+# 8. CHEF / KITCHEN DASHBOARD
+
+Create a dedicated Kitchen Display System (KDS).
+
+The kitchen dashboard should be optimized for tablets and large screens.
+
+Use a clean, high-contrast interface.
+
+Display orders as separate cards.
+
+Each card should contain:
+
+- Order number.
+- Table number.
+- Waiter name.
+- Order time.
+- Elapsed time.
+- Food items.
+- Quantities.
+- Special instructions.
+- Current order status.
+
+ORDER STATUS:
+
+NEW
+ACCEPTED
+PREPARING
+READY
+SERVED
+CANCELLED
+
+Kitchen workflow:
+
+1. New orders appear automatically.
+2. Chef accepts the order.
+3. Chef starts preparing.
+4. Chef updates individual item preparation status.
+5. Chef marks completed items as ready.
+6. When all active items are ready, the order batch becomes READY.
+7. Waiter receives an instant notification.
+
+IMPORTANT:
+
+Implement item-level status tracking.
+
+Example:
+
+Table 05:
+
+Chicken Momo × 2 — READY
+
+Chicken Chowmein × 1 — PREPARING
+
+Coke × 2 — READY
+
+The kitchen must be able to update each item independently.
+
+Kitchen filters:
+
+- New
+- Accepted
+- Preparing
+- Ready
+- Completed
+
+Add sound notification for incoming orders.
+
+Provide an option to mute/unmute notification sounds.
+
+Do not allow kitchen users to modify menu prices or customer billing information.
+
+---
+
+# 9. ORDER MANAGEMENT
+
+Implement a complete order management module.
+
+Order information:
+
+- id
+- order_number
+- table_id
+- waiter_id
+- customer_name
+- customer_count
+- order_type
+- order_status
+- subtotal
+- discount_amount
+- service_charge
+- tax_amount
+- total_amount
+- notes
+- created_at
+- updated_at
+
+Order types:
+
+- DINE_IN
+- TAKEAWAY
+- DELIVERY
+
+Order statuses:
+
+- OPEN
+- IN_PROGRESS
+- READY
+- SERVED
+- BILL_REQUESTED
+- COMPLETED
+- CANCELLED
+
+Support:
+
+- New orders.
+- Existing order updates.
+- Multiple order batches.
+- Item-level status.
+- Order history.
+- Order cancellation.
+- Cancellation reasons.
+- Order search.
+- Order filtering.
+
+Every order modification must be recorded.
+
+Never silently delete submitted orders.
+
+Use soft deletion or cancellation records where appropriate.
+
+---
+
+# 10. MENU MANAGEMENT
+
+Owner/admin can manage the complete restaurant menu.
+
+MENU CATEGORIES:
+
+- Create category.
+- Edit category.
+- Delete category.
+- Activate/deactivate category.
+- Change display order.
+
+MENU ITEMS:
+
+- Create food item.
+- Edit food item.
+- Delete or archive food item.
+- Upload food image.
+- Assign category.
+- Set price.
+- Add description.
+- Set preparation time.
+- Mark as available/unavailable.
+- Mark as vegetarian/non-vegetarian.
+- Add item variants.
+
+Example:
+
+Chicken Momo:
+
+Regular: NPR 180
+Fried: NPR 220
+Jhol: NPR 240
+
+Support optional add-ons.
+
+Example:
+
+Extra cheese: NPR 50
+Extra sauce: NPR 30
+
+Use Supabase Storage for food images.
+
+Waiter and kitchen interfaces must reflect menu availability changes in real time.
+
+---
+
+# 11. BILLING AND PAYMENT MANAGEMENT
+
+Develop a complete POS billing system.
+
+Billing must be controlled by authorized owner/admin users.
+
+The billing interface should display:
+
+- Order number.
+- Table number.
+- Customer information.
+- Ordered items.
+- Quantities.
+- Unit prices.
+- Subtotal.
+- Discounts.
+- Service charges.
+- Tax/VAT.
+- Grand total.
+- Payment status.
+
+BILLING FEATURES:
+
+- Generate invoice.
+- Preview invoice.
+- Print invoice.
+- Apply discount.
+- Apply service charge.
+- Calculate VAT.
+- Record payments.
+- Partial payments.
+- Multiple payment methods.
+- Split bills.
+- Payment history.
+- Refund records.
+
+Payment methods:
+
+- CASH
+- CARD
+- ESEWA
+- KHALTI
+- BANK_TRANSFER
+- OTHER
+
+Payment statuses:
+
+- UNPAID
+- PARTIALLY_PAID
+- PAID
+- REFUNDED
+
+Currency:
+
+NPR (Nepalese Rupees)
+
+Display amounts using NPR formatting.
+
+Tax and service charge percentages must be configurable in restaurant settings.
+
+IMPORTANT:
+
+Do not hardcode tax percentages.
+
+The owner must configure applicable tax and service charges.
+
+Do not assume that all restaurants have identical tax settings.
+
+Generate invoice numbers sequentially and safely.
+
+Store invoice snapshots so that historical invoices do not change when menu prices are updated later.
+
+A table should only become AVAILABLE after:
+- The bill is fully settled or an authorized complimentary/credit closure is recorded.
+- The order is closed.
+- The table is marked ready for reuse.
+
+---
+
+# 12. RESTAURANT TABLE MANAGEMENT
+
+Owner/admin should be able to:
+
+- Create tables.
+- Edit tables.
+- Delete/archive tables.
+- Set table capacity.
+- Set table number.
+- Set table location.
+- Set table status.
+
+Example:
+
+Table 01
+Table 02
+Table 03
+Table 04
+Table 05
+
+Provide both:
+
+1. Grid view.
+2. List view.
+
+Display real-time table status.
+
+Support:
+
+- Table transfer.
+- Table merging.
+- Table splitting.
+- Multiple active order batches on a table.
+
+Prevent accidental assignment of a second independent dine-in order to an occupied table unless explicitly supported by the workflow.
+
+---
+
+# 13. REPORTING AND ANALYTICS
+
+Owner/admin reporting dashboard.
+
+Reports:
+
+SALES REPORT:
+- Daily sales.
+- Weekly sales.
+- Monthly sales.
+- Custom date sales.
+- Gross sales.
+- Discounts.
+- Tax collected.
+- Service charges.
+- Net sales.
+
+ORDER REPORT:
+- Total orders.
+- Completed orders.
+- Cancelled orders.
+- Average order value.
+- Average preparation time.
+
+PRODUCT REPORT:
+- Best-selling items.
+- Least-selling items.
+- Category-wise sales.
+- Item-wise revenue.
+
+STAFF REPORT:
+- Waiter-wise orders.
+- Waiter-wise sales.
+- Chef preparation performance.
+
+PAYMENT REPORT:
+- Cash payments.
+- Card payments.
+- eSewa payments.
+- Khalti payments.
+- Bank transfers.
+
+Allow exporting reports to CSV and Excel.
+
+Ensure calculations are accurate and use consistent date/time handling.
+
+---
+
+# 14. INVENTORY MANAGEMENT
+
+Implement an optional inventory module.
+
+Features:
+
+- Add ingredients.
+- Manage stock.
+- Define measurement units.
+- Record purchases.
+- Track consumption.
+- Low-stock notifications.
+- Stock adjustments.
+- Supplier information.
+
+Allow menu items to be associated with ingredients through recipes.
+
+When an order is completed, deduct configured ingredient quantities according to the restaurant's inventory policy.
+
+Prevent duplicate deductions when an order status changes multiple times.
+
+Keep inventory adjustments auditable.
+
+---
+
+# 15. EXPENSE MANAGEMENT
+
+Owner/admin can manage restaurant expenses.
+
+Fields:
+
+- Expense title.
+- Category.
+- Amount.
+- Payment method.
+- Expense date.
+- Description.
+- Receipt attachment.
+
+Expense categories:
+
+- Rent.
+- Electricity.
+- Water.
+- Salary.
+- Raw materials.
+- Maintenance.
+- Marketing.
+- Other.
+
+Display expense summaries and profit estimates.
+
+Clearly distinguish revenue, collections, expenses, and estimated profit.
+
+---
+
+# 16. REAL-TIME COMMUNICATION
+
+Use Supabase Realtime.
+
+Implement live updates for:
+
+1. New waiter orders.
+2. New order batches.
+3. Kitchen status changes.
+4. Ready notifications.
+5. Bill requests.
+6. Payment status.
+7. Table occupancy.
+8. Menu availability.
+
+Example:
+
+Waiter submits order:
+
+Supabase database insert
+        |
+        v
+Supabase Realtime
+        |
+        v
+Kitchen dashboard receives order
+
+Chef updates status:
+
+Supabase database update
+        |
+        v
+Supabase Realtime
+        |
+        v
+Waiter dashboard receives update
+
+Use appropriate Realtime subscriptions.
+
+Subscribe only to relevant restaurant data.
+
+Implement subscription cleanup when components unmount.
+
+Add fallback data refetching when a realtime connection is interrupted.
+
+Never rely exclusively on browser state for critical order statuses.
+
+---
+
+# 17. DATABASE DESIGN
+
+Use Supabase PostgreSQL.
+
+Create proper relational tables with:
+
+- Primary keys.
+- Foreign keys.
+- Unique constraints.
+- Indexes.
+- Timestamps.
+- Check constraints.
+- Appropriate numeric data types.
+
+Recommended tables:
+
+1. restaurants
+2. profiles
+3. restaurant_settings
+4. restaurant_tables
+5. menu_categories
+6. menu_items
+7. menu_item_variants
+8. menu_item_addons
+9. orders
+10. order_batches
+11. order_items
+12. order_item_status_history
+13. order_status_history
+14. invoices
+15. invoice_items
+16. payments
+17. payment_refunds
+18. notifications
+19. discounts
+20. inventory_ingredients
+21. inventory_transactions
+22. recipes
+23. suppliers
+24. purchases
+25. expenses
+26. audit_logs
+
+Add appropriate created_at and updated_at columns.
+
+Use UUID primary keys.
+
+Use NUMERIC types for financial values rather than FLOAT or REAL.
+
+Use appropriate database transactions for critical operations.
+
+Use PostgreSQL functions or RPCs where atomic operations are required.
+
+---
+
+# 18. SUPABASE ROW LEVEL SECURITY
+
+Security is mandatory.
+
+Enable RLS on every application table.
+
+Implement policies that enforce:
+
+OWNER / ADMIN:
+- Access authorized restaurant data.
+- Manage menus.
+- Manage tables.
+- Manage staff.
+- Manage billing.
+- View reports.
+- Manage settings.
+
+WAITER:
+- View authorized restaurant tables and menus.
+- Create orders.
+- View relevant orders.
+- Add items to open orders.
+- View kitchen status.
+- Request bills.
+- Cannot modify payments.
+- Cannot modify menu prices.
+- Cannot manage users.
+
+CHEF:
+- View incoming kitchen orders.
+- View relevant order items.
+- Update permitted preparation statuses.
+- View table numbers and waiter information.
+- Cannot access invoices or payments.
+- Cannot modify prices.
+- Cannot manage users.
+
+Ensure users cannot access another restaurant's data.
+
+Use restaurant_id isolation throughout the database.
+
+Never trust role information supplied by the client.
+
+Implement secure role and membership validation on the database side.
+
+---
+
+# 19. UI/UX DESIGN REQUIREMENTS
+
+Design a premium, modern restaurant management interface.
+
+Design inspiration:
+
+- Modern POS applications.
+- Linear dashboard.
+- Stripe dashboard.
+- Square POS.
+- Modern SaaS administration panels.
+
+DESIGN STYLE:
+
+- Clean.
+- Minimal.
+- Professional.
+- Premium.
+- Modern.
+- Easy to navigate.
+- Responsive.
+
+Use:
+
+- Consistent spacing.
+- Rounded cards.
+- Subtle shadows.
+- Clear typography.
+- Professional icons.
+- Status badges.
+- Clean data tables.
+- Loading skeletons.
+- Empty states.
+- Confirmation dialogs.
+- Toast notifications.
+
+ADMIN DESIGN:
+
+Desktop-first sidebar navigation.
+
+WAITER DESIGN:
+
+Mobile-first bottom navigation or compact navigation.
+
+CHEF DESIGN:
+
+Large cards and clear order statuses.
+
+Kitchen screens must be easy to read from a distance.
+
+Do not overcrowd interfaces.
+
+Provide dark mode support where practical.
+
+---
+
+# 20. ERROR HANDLING AND VALIDATION
+
+Implement:
+
+- Form validation.
+- API error handling.
+- Database error handling.
+- Network error handling.
+- Loading indicators.
+- Empty states.
+- Retry mechanisms.
+- Confirmation dialogs.
+
+Prevent:
+
+- Duplicate order submission.
+- Duplicate payments.
+- Negative quantities.
+- Invalid prices.
+- Invalid discounts.
+- Accidental order deletion.
+- Unauthorized status changes.
+- Closing unpaid bills.
+- Duplicate inventory deductions.
+
+Use proper database-level constraints in addition to frontend validation.
+
+Use idempotency mechanisms for financial and order submission operations.
+
+---
+
+# 21. TESTING REQUIREMENTS
+
+Develop tests for critical functionality.
+
+Unit tests:
+- Price calculation.
+- Discount calculation.
+- Tax calculation.
+- Payment calculation.
+- Order status transitions.
+- Inventory deduction.
+
+Integration tests:
+- Authentication.
+- Role-based access.
+- Order creation.
+- Order item insertion.
+- Realtime order updates.
+- Payment recording.
+- Invoice generation.
+
+End-to-end tests using Playwright:
+
+Test Scenario 1:
+Waiter logs in and creates an order.
+
+Test Scenario 2:
+Chef receives the order automatically.
+
+Test Scenario 3:
+Chef accepts and prepares the order.
+
+Test Scenario 4:
+Waiter receives Ready notification.
+
+Test Scenario 5:
+Admin generates the bill.
+
+Test Scenario 6:
+Admin records payment.
+
+Test Scenario 7:
+Table becomes available.
+
+Test Scenario 8:
+Unauthorized waiter cannot access admin billing.
+
+Test Scenario 9:
+Chef cannot access payment records.
+
+Test Scenario 10:
+Users from another restaurant cannot access the restaurant's data.
+
+---
+
+# 22. PROJECT STRUCTURE
+
+Organize the code professionally.
+
+Suggested structure:
+
+src/
+  assets/
+
+  components/
+    common/
+    layout/
+    ui/
+    forms/
+    tables/
+    orders/
+    billing/
+
+  features/
+    auth/
+    admin/
+    waiter/
+    chef/
+    menu/
+    orders/
+    billing/
+    inventory/
+    reports/
+    notifications/
+
+  hooks/
+
+  integrations/
+    supabase/
+
+  lib/
+
+  services/
+
+  types/
+
+  utils/
+
+  routes/
+
+  pages/
+
+supabase/
+  migrations/
+  functions/
+  seed.sql
+
+tests/
+  unit/
+  integration/
+  e2e/
+
+Documentation:
+
+- README.md
+- DATABASE_SCHEMA.md
+- API_DOCUMENTATION.md
+- SETUP_GUIDE.md
+- TESTING_GUIDE.md
+
+Keep components reusable.
+
+Avoid oversized components.
+
+Use strict TypeScript.
+
+Avoid unnecessary any types.
+
+Separate UI, business logic, and database operations.
+
+---
+
+# 23. ENVIRONMENT CONFIGURATION
+
+Create .env.example.
+
+Required variables:
+
+VITE_SUPABASE_URL=
+VITE_SUPABASE_ANON_KEY=
+
+Never commit actual credentials.
+
+Never expose the Supabase service role key.
+
+Provide clear setup instructions.
+
+---
+
+# 24. DEVELOPMENT APPROACH
+
+Do not try to generate the entire application in one giant component.
+
+Work in clearly defined phases.
+
+PHASE 1:
+- Initialize project.
+- Install dependencies.
+- Configure Tailwind.
+- Configure Supabase.
+- Create project structure.
+- Build authentication.
+- Implement role-based routing.
+
+PHASE 2:
+- Create database schema.
+- Write migrations.
+- Configure RLS.
+- Create seed data.
+- Test database access.
+
+PHASE 3:
+- Build restaurant tables.
+- Build menu management.
+- Build waiter dashboard.
+- Build cart.
+- Implement order creation.
+
+PHASE 4:
+- Build chef dashboard.
+- Implement order queue.
+- Implement item-level status.
+- Implement Realtime updates.
+- Implement notifications.
+
+PHASE 5:
+- Build owner dashboard.
+- Build order management.
+- Implement billing.
+- Implement invoice generation.
+- Implement payment recording.
+
+PHASE 6:
+- Implement reports.
+- Implement inventory.
+- Implement expenses.
+- Implement settings.
+
+PHASE 7:
+- Complete testing.
+- Fix bugs.
+- Review security.
+- Optimize performance.
+- Complete documentation.
+
+---
+
+# 25. IMPORTANT DEVELOPMENT RULES
+
+1. Always inspect existing project files before modifying them.
+2. Do not overwrite working functionality unnecessarily.
+3. Use reusable components.
+4. Use strict TypeScript.
+5. Do not use mock data for completed production modules.
+6. Do not leave placeholder buttons.
+7. Do not leave unfinished forms.
+8. Do not hardcode restaurant information.
+9. Do not hardcode tax or service charge percentages.
+10. Use Supabase migrations for database changes.
+11. Implement RLS before connecting production data.
+12. Never expose sensitive credentials.
+13. Handle concurrent order updates safely.
+14. Handle financial calculations using precise decimal arithmetic.
+15. Use database transactions for critical workflows.
+16. Keep all restaurant data isolated by restaurant_id.
+17. Verify each phase before moving to the next.
+18. Run TypeScript checks and tests regularly.
+19. Fix errors instead of ignoring them.
+20. Maintain documentation as the project evolves.
+
+---
+
+# 26. FINAL EXPECTED DELIVERABLE
+
+The final deliverable must be a fully functional Restaurant Management System.
+
+It must include:
+
+- Secure authentication.
+- Role-based dashboards.
+- Waiter ordering.
+- Kitchen order management.
+- Real-time order tracking.
+- Table management.
+- Menu management.
+- Billing and invoices.
+- Payment management.
+- Owner analytics.
+- Reports.
+- Notifications.
+- Database migrations.
+- RLS security policies.
+- Automated tests.
+- Setup documentation.
+
+The application must be responsive and usable on mobile, tablet, and desktop.
+
+Most importantly, the complete workflow from taking an order to preparing food, serving the customer, generating the invoice, and recording payment must work correctly.
+
+---
+
+# 27. START DEVELOPMENT
+
+First, inspect the current project directory.
+
+Then:
+
+1. Explain the proposed architecture.
+2. Create the project structure.
+3. Identify required dependencies.
+4. Create the database schema and migration strategy.
+5. Implement the application phase by phase.
+
+Do not stop after creating a plan.
+
+Start implementing the actual application.
+
+After completing each phase:
+
+- Run the application.
+- Run TypeScript checks.
+- Run relevant tests.
+- Fix any errors.
+- Summarize completed work.
+- Identify remaining tasks.
+
+Do not claim a feature is complete unless it has been implemented and verified.
+
+2. Recommended Development Workflow
+I recommend not asking Claude Code to implement everything simultaneously. Use the master prompt as the project specification, then give it the following instructions one by one.
+Step	What Claude Code should build
+1	Project setup and architecture
+2	Supabase database schema and RLS
+3	Authentication and role management
+4	Admin dashboard
+5	Menu and table management
+6	Waiter ordering system
+7	Chef kitchen dashboard
+8	Real-time communication
+9	Billing and payment
+10	Reports and analytics
+11	Inventory and expenses
+12	Testing and deployment
+3. Important Additional Prompt: Database First
+Before developing the frontend, give Claude Code this instruction.
+Before implementing the frontend, focus entirely on designing and implementing the Supabase PostgreSQL database.
+
+Requirements:
+1. Design a normalized relational database.
+2. Support multiple restaurants using restaurant_id.
+3. Implement profiles and role-based access.
+4. Implement restaurant tables.
+5. Implement menu categories and menu items.
+6. Implement orders, order batches, and order items.
+7. Implement individual item preparation statuses.
+8. Implement invoices and invoice items.
+9. Implement partial and multiple payments.
+10. Implement notifications.
+11. Implement inventory and expenses.
+12. Implement audit logs.
+Important database requirements:
+- Use UUID primary keys.
+- Use NUMERIC for monetary values.
+- Add appropriate foreign keys.
+- Add indexes.
+- Add unique constraints.
+- Add check constraints.
+- Add created_at and updated_at.
+- Use database transactions for critical operations.
+- Implement secure RLS policies.
+- Prevent cross-restaurant data access.
+- Prevent unauthorized role changes.
+- Ensure financial records cannot be silently modified.
+- Use database functions/RPCs for atomic order creation, payment recording, and invoice generation where appropriate.
+Create:
+
+supabase/migrations/
+
+Generate separate, version-controlled SQL migration files.
+
+Also generate:
+
+DATABASE_SCHEMA.md
+DATABASE_RELATIONSHIPS.md
+RLS_POLICIES.md
+DATABASE_SETUP.md
+
+Create seed data for development.
+
+Do not start frontend development until the database architecture, migrations, and security policies have been reviewed and tested.
+
+At the end, provide a complete explanation of the schema and important database relationships.
+4. Recommended UI Design
+I recommend three different interfaces rather than one common dashboard.
+Panel	Recommended device	Interface
+Owner/Admin	Desktop/Laptop	Sidebar dashboard
+Waiter	Smartphone	Mobile-first ordering
+Chef	Tablet/Monitor	Kitchen display board
+5. Important Features I Recommend Adding
+There are some features that will make this system significantly more useful in an actual restaurant.
+
+A. Order batching
+
+Suppose a waiter initially orders:
+- Chicken Momo × 2
+- Coke × 2
+After five minutes, the customer requests:
+- Chicken Chowmein × 1
+The system should send only Chicken Chowmein as a new kitchen ticket, not resend the entire order.
+
+B. Item-level preparation tracking
+
+The chef should be able to mark individual items as ready instead of waiting for the entire order.
+
+C. Bill settlement protection
+
+The system should prevent accidental table closure when payment is pending.
+
+D. Audit trail
+
+Record who:
+- Created an order.
+- Modified an order.
+- Cancelled an item.
+- Changed an order status.
+- Generated an invoice.
+- Recorded a payment.
+E. Offline/network recovery
+
+If the restaurant's internet connection temporarily drops, the application should clearly indicate connection status and safely recover unsent actions. Do not silently queue duplicate orders or payments.
+6. One Important Architectural Recommendation
+Since you are using Supabase, I recommend this architecture:
+             REACT APPLICATION
+                    |
+          SUPABASE CLIENT SDK
+                    |
+          SUPABASE PLATFORM
+                    |
+       -------------------------
+       |           |           |
+   PostgreSQL    Auth       Storage
+       |
+       |
+   Realtime
+       |
+   ----------------------
+   |          |         |
+ WAITER     CHEF      ADMIN
+Use Supabase Edge Functions or PostgreSQL RPC functions for sensitive operations such as:
+- Creating orders atomically.
+- Generating invoices.
+- Recording payments.
+- Processing refunds.
+- Updating inventory.
+Do not implement sensitive billing operations only in frontend JavaScript.
+
+My recommendation: Build the first release for a single restaurant operationally, but keep restaurant_id throughout the database. This will allow you to expand into a multi-restaurant SaaS product later without redesigning the entire database.
+
+Start with the database architecture, then build the waiter → chef → billing workflow end-to-end before adding advanced features.
