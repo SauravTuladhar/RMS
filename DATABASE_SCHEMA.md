@@ -1,6 +1,6 @@
 # Database Schema
 
-Source of truth: `supabase/migrations/0001` through `0009`. This document is a
+Source of truth: `supabase/migrations/0001` through `0013`. This document is a
 table-by-table reference generated from those migrations; if the two ever disagree,
 the SQL wins.
 
@@ -10,13 +10,13 @@ column, and `created_at`/`updated_at timestamptz` columns kept current by the sh
 (see [DATABASE_RELATIONSHIPS.md](./DATABASE_RELATIONSHIPS.md) and
 [RLS_POLICIES.md](./RLS_POLICIES.md)).
 
-## Enums (`0001_extensions_and_helpers.sql`, `0006`, `0007`)
+## Enums (`0001_extensions_and_helpers.sql`, `0006`, `0007`, `0010`, `0011`, `0013`)
 
 | Enum | Values |
 |---|---|
-| `app_role` | `OWNER`, `ADMIN`, `WAITER`, `CHEF` |
+| `app_role` | `OWNER`, `ADMIN`, `WAITER`, `CHEF`, `FRONTDESK` (added `0011`) |
 | `order_type` | `DINE_IN`, `TAKEAWAY`, `DELIVERY` |
-| `order_status` | `OPEN`, `IN_PROGRESS`, `READY`, `SERVED`, `BILL_REQUESTED`, `COMPLETED`, `CANCELLED` |
+| `order_status` | `OPEN`, `IN_PROGRESS`, `READY`, `SERVED`, `BILL_REQUESTED`, `COMPLETED`, `CANCELLED`, `WRITTEN_OFF` (added `0010`, for manager write-offs — excluded from revenue reporting, see `DATABASE_RELATIONSHIPS.md`) |
 | `order_item_status` | `NEW`, `ACCEPTED`, `PREPARING`, `READY`, `SERVED`, `CANCELLED` |
 | `table_status` | `AVAILABLE`, `OCCUPIED`, `RESERVED`, `BILL_REQUESTED`, `CLEANING` |
 | `payment_method` | `CASH`, `CARD`, `ESEWA`, `KHALTI`, `BANK_TRANSFER`, `OTHER` |
@@ -24,7 +24,22 @@ column, and `created_at`/`updated_at timestamptz` columns kept current by the sh
 | `discount_type` | `PERCENTAGE`, `FIXED_AMOUNT` |
 | `inventory_transaction_type` | `PURCHASE`, `CONSUMPTION`, `ADJUSTMENT`, `WASTE` |
 | `expense_category` | `RENT`, `ELECTRICITY`, `WATER`, `SALARY`, `RAW_MATERIALS`, `MAINTENANCE`, `MARKETING`, `OTHER` |
-| `notification_type` | `NEW_ORDER`, `ORDER_READY`, `BILL_REQUESTED`, `LOW_STOCK`, `PAYMENT_RECORDED`, `GENERAL` |
+| `notification_type` | `NEW_ORDER`, `ORDER_READY`, `BILL_REQUESTED`, `LOW_STOCK`, `PAYMENT_RECORDED`, `GENERAL`, `CUSTOMER_ORDER_REQUEST` (added `0013`) |
+| `customer_order_request_status` | `PENDING`, `APPROVED`, `REJECTED` (added `0013`) |
+
+### FRONTDESK role
+
+`FRONTDESK` (`0011_frontdesk_role.sql`) is front-of-house staff who seat guests and run
+the floor without table-setup or discount-code authoring power. At the data layer it's
+simply added alongside `WAITER` in every operational RPC's role check
+(`create_order_with_items`, `add_order_batch`, `update_order_item_status`,
+`request_bill`, `close_table`, `hold_order_and_release_table`, `resume_held_order`,
+`merge_tables`, `transfer_order_table`, `apply_order_discount`) and the `discounts`
+SELECT policy — it never gets table-setup (`restaurant_tables` insert/delete), menu
+write, discount-definition, `force_close_order`, or billing access, which stay
+`OWNER`/`ADMIN`-only exactly as they were before. The frontend reuses the Waiter
+feature pages verbatim under a parallel `/frontdesk/*` route namespace — see
+[SETUP_GUIDE.md](./SETUP_GUIDE.md).
 
 ## Core tenancy (`0002_core_restaurant.sql`)
 
@@ -38,10 +53,14 @@ column, and `created_at`/`updated_at timestamptz` columns kept current by the sh
   are configured here, never hardcoded in application code. `next_order_sequence` /
   `next_invoice_sequence` back the sequential numbering used by the order/invoice RPCs.
 
-## Tables & menu (`0003_tables_menu.sql`)
+## Tables & menu (`0003_tables_menu.sql`, `qr_token` added in `0013`)
 
 - **restaurant_tables** — floor tables. `(restaurant_id, table_number)` unique.
-  `status` is one of `table_status`.
+  `status` is one of `table_status`. `qr_token` (text, unique, defaults to a random
+  16-byte hex string) is the table's "credential" for QR self-ordering — the public
+  ordering URL is `/order/{table_id}/{qr_token}`. Rotating it (Admin's "Regenerate"
+  button, backed by `regenerate_table_qr_token()`) immediately invalidates any
+  previously printed code for that table.
 - **menu_categories** — `(restaurant_id, name)` unique; `display_order` controls the
   waiter-facing menu order.
 - **menu_items** — `base_price` is the default price when an item has no variant.
@@ -103,6 +122,24 @@ row check.
   whole `recipient_role` within a restaurant (e.g. "notify all CHEFs of a new order").
 - **audit_logs** — append-only; every RPC in `0009_rpc_functions.sql` writes here via
   `write_audit_log()`.
+
+## Customer self-ordering (`0013_customer_qr_ordering.sql`)
+
+- **customer_order_requests** — one row per QR-submitted order request: `table_id`,
+  optional `customer_name`/`customer_count`, `items` (jsonb, **the same shape**
+  `insert_priced_order_items` already expects — `{menu_item_id, variant_id, quantity,
+  addon_ids, special_instructions}[]` — so no pricing logic is duplicated),
+  `status` (`PENDING`/`APPROVED`/`REJECTED`), `rejection_reason`, the resulting
+  `order_id` once approved, `reviewed_by`/`reviewed_at`, and `request_token` (unique,
+  random) — the customer's browser holds this to poll its own request's status via
+  `get_customer_order_request_status()`; nobody else can derive it.
+- No table has direct INSERT/UPDATE RLS access to this table (not even staff) — every
+  write goes through a `SECURITY DEFINER` RPC: `submit_customer_order_request()`
+  (anonymous), `approve_customer_order_request()` / `reject_customer_order_request()`
+  (staff). Approval doesn't reimplement order creation — it calls
+  `create_order_with_items()`/`add_order_batch()` directly, so an approved request
+  becomes a normal order through the exact same kitchen pipeline as a staff-entered
+  one. See [RLS_POLICIES.md](./RLS_POLICIES.md) for the full anonymous-access model.
 
 See [RLS_POLICIES.md](./RLS_POLICIES.md) for who can read/write each table, and
 [DATABASE_SETUP.md](./DATABASE_SETUP.md) for how to stand this schema up on a real

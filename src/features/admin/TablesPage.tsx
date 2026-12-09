@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Grid2x2, LayoutList, Plus, Users } from 'lucide-react'
+import { Grid2x2, LayoutList, Plus, QrCode, Users } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -17,7 +18,16 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { listActiveOrdersForTables, type Order } from '@/services/orders'
-import { archiveTable, createTable, listTables, mergeTables, type RestaurantTable, updateTable } from '@/services/tables'
+import {
+  archiveTable,
+  closeTable,
+  createTable,
+  listTables,
+  mergeTables,
+  regenerateTableQr,
+  type RestaurantTable,
+  updateTable,
+} from '@/services/tables'
 
 const TABLE_STATUSES = ['AVAILABLE', 'OCCUPIED', 'RESERVED', 'BILL_REQUESTED', 'CLEANING'] as const
 
@@ -198,6 +208,62 @@ function MergeTableDialog({
   )
 }
 
+function TableQrDialog({ table, onChanged }: { table: RestaurantTable; onChanged: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [regenerating, setRegenerating] = useState(false)
+  const orderUrl = `${window.location.origin}/order/${table.id}/${table.qr_token}`
+
+  async function handleRegenerate() {
+    setRegenerating(true)
+    try {
+      await regenerateTableQr(table.id)
+      toast.success('QR code regenerated — the old code no longer works')
+      onChanged()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not regenerate QR code')
+    } finally {
+      setRegenerating(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+        <QrCode /> QR code
+      </Button>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{table.table_number} — self-order QR code</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col items-center gap-3">
+          <div className="rounded-lg border bg-white p-4">
+            <QRCodeSVG value={orderUrl} size={200} />
+          </div>
+          <Input readOnly value={orderUrl} onFocus={(e) => e.currentTarget.select()} />
+          <p className="text-muted-foreground text-center text-sm">
+            Customers scan this to browse the menu and send an order request for approval. Print it and place it on
+            the table.
+          </p>
+        </div>
+        <DialogFooter>
+          <ConfirmDialog
+            trigger={
+              <Button variant="destructive" disabled={regenerating}>
+                {regenerating ? 'Regenerating…' : 'Regenerate code'}
+              </Button>
+            }
+            title="Regenerate this table's QR code?"
+            description="The current printed code will stop working immediately. You'll need to print and replace it."
+            confirmLabel="Regenerate"
+            variant="destructive"
+            onConfirm={handleRegenerate}
+          />
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export function AdminTablesPage() {
   const restaurantId = useRestaurantId()
   const queryClient = useQueryClient()
@@ -236,6 +302,20 @@ export function AdminTablesPage() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not archive table')
     }
+  }
+
+  async function handleClearTable(table: RestaurantTable) {
+    try {
+      await closeTable(table.id)
+      toast.success(`${table.table_number} cleared`)
+      refresh()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not clear table')
+    }
+  }
+
+  function canClear(table: RestaurantTable) {
+    return table.status !== 'AVAILABLE' && table.status !== 'RESERVED' && !orderByTableId.has(table.id)
   }
 
   return (
@@ -296,6 +376,7 @@ export function AdminTablesPage() {
                 {table.location && <p className="text-muted-foreground">{table.location}</p>}
                 <div className="mt-1 flex flex-wrap gap-2">
                   <TableFormDialog table={table} onSaved={refresh} trigger={<Button variant="outline" size="sm">Edit</Button>} />
+                  <TableQrDialog table={table} onChanged={refresh} />
                   {orderByTableId.has(table.id) && mergeCandidatesFor(table.id).length > 0 && (
                     <MergeTableDialog
                       table={table}
@@ -303,6 +384,11 @@ export function AdminTablesPage() {
                       candidates={mergeCandidatesFor(table.id)}
                       onDone={refresh}
                     />
+                  )}
+                  {canClear(table) && (
+                    <Button variant="outline" size="sm" onClick={() => handleClearTable(table)}>
+                      Clear
+                    </Button>
                   )}
                   <ConfirmDialog
                     trigger={<Button variant="ghost" size="sm">Archive</Button>}
@@ -332,6 +418,7 @@ export function AdminTablesPage() {
                 <div className="flex items-center gap-3">
                   <StatusBadge status={table.status} />
                   <TableFormDialog table={table} onSaved={refresh} trigger={<Button variant="outline" size="sm">Edit</Button>} />
+                  <TableQrDialog table={table} onChanged={refresh} />
                   {orderByTableId.has(table.id) && mergeCandidatesFor(table.id).length > 0 && (
                     <MergeTableDialog
                       table={table}
@@ -339,6 +426,11 @@ export function AdminTablesPage() {
                       candidates={mergeCandidatesFor(table.id)}
                       onDone={refresh}
                     />
+                  )}
+                  {canClear(table) && (
+                    <Button variant="outline" size="sm" onClick={() => handleClearTable(table)}>
+                      Clear
+                    </Button>
                   )}
                   <ConfirmDialog
                     trigger={<Button variant="ghost" size="sm">Archive</Button>}

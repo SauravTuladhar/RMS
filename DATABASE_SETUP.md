@@ -30,9 +30,11 @@ supabase link --project-ref <your-project-ref>   # found in the project URL / se
 supabase db push
 ```
 
-This runs every file in `supabase/migrations/` **in order** (`0001` → `0009`):
+This runs every file in `supabase/migrations/` **in order** (`0001` → `0013`):
 extensions/enums → core tenancy → tables/menu → orders → billing →
-inventory/expenses → notifications/audit → RLS policies → RPC functions.
+inventory/expenses → notifications/audit → RLS policies → RPC functions →
+table-lifecycle enhancements (hold/merge/force-close) → FRONTDESK role →
+reserved-table ordering → QR self-ordering.
 
 To instead apply them against a local Supabase instance for development:
 
@@ -71,13 +73,16 @@ in `auth.users`, which only exists once someone has signed up).
    (Only an OWNER/ADMIN of the *target* restaurant — or the user acting on their own
    still-unassigned profile — can do this; see `profiles_prevent_privilege_escalation`
    in [RLS_POLICIES.md](./RLS_POLICIES.md).)
-3. Subsequent staff (WAITER/CHEF/ADMIN) are created by an OWNER/ADMIN. Because creating
-   an `auth.users` row requires the Supabase Admin API (which needs the service role
-   key), this must go through a server-side Edge Function — never the frontend — which:
+3. Subsequent staff (WAITER/CHEF/ADMIN/FRONTDESK) are created by an OWNER/ADMIN from
+   `/admin/staff`. Because creating an `auth.users` row requires the Supabase Admin API
+   (which needs the service role key), this must go through a server-side Edge
+   Function — never the frontend — which:
    - calls `supabase.auth.admin.createUser(...)` with the service role key, then
    - inserts the matching `public.profiles` row with the assigned `role` and
      `restaurant_id`.
-   This Edge Function is built in a later phase (Admin Dashboard / staff management).
+   This is `supabase/functions/create-staff` (see [API_DOCUMENTATION.md](./API_DOCUMENTATION.md));
+   deploy it with `supabase functions deploy create-staff` before staff creation will
+   work against a live project.
 
 ## 6. Regenerate TypeScript types from the live schema (optional but recommended)
 
@@ -106,6 +111,10 @@ code assumes the exact shape documented in
 | `0007_notifications_audit.sql` | `notifications`, `audit_logs`, `write_audit_log()` |
 | `0008_rls_policies.sql` | helper functions, defense-in-depth triggers, every RLS policy |
 | `0009_rpc_functions.sql` | every atomic operation (order creation, billing, payments, inventory) |
+| `0010_table_lifecycle_and_enhancements.sql` | hold/resume a table, merge tables, force-close (write-off), transfer-table RPC, `WRITTEN_OFF` order status |
+| `0011_frontdesk_role.sql` | adds the `FRONTDESK` role everywhere `WAITER` was allow-listed for an operational (non-setup, non-billing) action |
+| `0012_reserved_table_ordering.sql` | lets `create_order_with_items` seat a `RESERVED` table the same way it seats an `AVAILABLE` one |
+| `0013_customer_qr_ordering.sql` | `restaurant_tables.qr_token`, `customer_order_requests`, public menu-read policies, and the five QR self-ordering RPCs |
 
 ## What has **not** been tested yet
 
@@ -119,3 +128,10 @@ Postgres instance (no Supabase project exists yet). Before relying on this schem
   a seeded user of each role, and confirm RLS blocks what it should (e.g. a CHEF
   querying `invoices` gets zero rows, not an error — that's expected RLS behavior, not
   a bug).
+- This repository's own anonymous QR self-ordering flow (`0013`) has never been run
+  against a live project either. Exercise it specifically with the **anon key** (not a
+  signed-in session): open a table's QR link from Admin's Tables page in an
+  incognito/signed-out browser, submit an order, confirm a WAITER/FRONTDESK sees a
+  "Review order" badge on that table, approve it, and confirm the request's status
+  page flips to Approved. Also confirm `regenerate_table_qr_token()` immediately
+  invalidates the old link.

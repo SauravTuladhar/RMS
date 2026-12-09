@@ -22,6 +22,14 @@ export const WAITER_NAV: NavItem[] = [
   { label: 'Notifications', to: '/waiter/notifications' },
 ]
 
+export const FRONTDESK_NAV: NavItem[] = [
+  { label: 'Dashboard', to: '/frontdesk/dashboard' },
+  { label: 'Tables', to: '/frontdesk/tables' },
+  { label: 'Orders', to: '/frontdesk/orders' },
+  { label: 'Menu', to: '/frontdesk/menu' },
+  { label: 'Notifications', to: '/frontdesk/notifications' },
+]
+
 export const CHEF_NAV: NavItem[] = [
   { label: 'Dashboard', to: '/chef/dashboard' },
   { label: 'Orders', to: '/chef/orders' },

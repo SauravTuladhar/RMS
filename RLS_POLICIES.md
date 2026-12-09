@@ -1,7 +1,12 @@
 # Row Level Security Policies
 
 Source of truth: `supabase/migrations/0008_rls_policies.sql` and the RPCs in
-`0009_rpc_functions.sql`. This document explains the *why* behind each policy group.
+`0009_rpc_functions.sql`, extended by `0010` (hold/merge/transfer/force-close),
+`0011` (adds the `FRONTDESK` role everywhere `WAITER` was allow-listed for an
+operational — non-setup, non-billing — action), `0012` (lets a `RESERVED` table be
+seated the same way an `AVAILABLE` one is), and `0013` (QR self-ordering — see
+[the anonymous access section](#anonymous-access-qr-self-ordering) below). This
+document explains the *why* behind each policy group.
 
 ## The core principle
 
@@ -20,13 +25,13 @@ dependency).
 
 ## Why writes mostly funnel through RPCs, not table policies
 
-For `orders`, `order_batches`, and `order_items`, **WAITER and CHEF get SELECT only**
-at the table level — no direct INSERT/UPDATE grant. Every state-changing action they
-take (submit an order, add items, progress an item's status, request a bill) goes
-through a `SECURITY DEFINER` RPC in `0009_rpc_functions.sql`. Those RPCs:
+For `orders`, `order_batches`, and `order_items`, **WAITER, FRONTDESK, and CHEF get
+SELECT only** at the table level — no direct INSERT/UPDATE grant. Every state-changing
+action they take (submit an order, add items, progress an item's status, request a
+bill) goes through a `SECURITY DEFINER` RPC in `0009_rpc_functions.sql`. Those RPCs:
 
 1. Run with the table owner's privileges, so they are **not** subject to the
-   WAITER/CHEF-excluding table policies above — RLS isn't in their way.
+   WAITER/FRONTDESK/CHEF-excluding table policies above — RLS isn't in their way.
 2. Do their own explicit authorization check at the top (`is_active_staff(...)`),
    so bypassing RLS does not mean bypassing authorization.
 3. Centralize every validation rule (legal status transitions, price lookups,
@@ -51,13 +56,14 @@ change — price, quantity, name, and which order/batch it belongs to cannot.
 | `restaurants` | any active staff of that restaurant | OWNER/ADMIN update only; created via `create_restaurant_and_owner()` RPC, never a raw insert |
 | `profiles` | self, or OWNER/ADMIN of the same restaurant | self may update own non-sensitive fields; only OWNER/ADMIN may change `role`/`restaurant_id`/`is_active` (enforced by the `profiles_prevent_privilege_escalation` trigger, which blocks even a self-update of those columns) |
 | `restaurant_settings` | any active staff (waiter cart needs the tax %) | OWNER/ADMIN only |
-| `restaurant_tables` | any active staff | OWNER/ADMIN direct; WAITER changes status only via the order RPCs (`create_order_with_items`, `close_table`, ...) |
-| `menu_categories` / `menu_items` / `menu_item_variants` / `menu_item_addons` | any active staff | OWNER/ADMIN only — waiters/chefs can never touch prices, confirming spec section 18 |
-| `orders` / `order_batches` / `order_items` | any active staff (restaurant-wide, for kitchen/floor coverage) | OWNER/ADMIN direct; WAITER/CHEF via RPCs only (see above) |
+| `restaurant_tables` | any active staff; `anon` may read via `resolve_table_by_qr()`'s own token check (not RLS) | OWNER/ADMIN direct (incl. table setup — create/edit/archive — which WAITER/FRONTDESK never get); WAITER/FRONTDESK change status only via the order RPCs (`create_order_with_items`, `close_table`, `hold_order_and_release_table`, `resume_held_order`, `merge_tables`, `transfer_order_table`) |
+| `menu_categories` / `menu_items` / `menu_item_variants` / `menu_item_addons` | any active staff; **also `anon`**, restricted to `is_active`/`is_available`/not-archived rows (added `0013`, for the QR self-order menu — see below) | OWNER/ADMIN only — waiters/chefs/frontdesk can never touch prices, confirming spec section 18 |
+| `orders` / `order_batches` / `order_items` | any active staff (restaurant-wide, for kitchen/floor coverage) | OWNER/ADMIN direct; WAITER/FRONTDESK/CHEF via RPCs only (see above). `force_close_order` (manager write-off) stays OWNER/ADMIN-only |
 | `order_item_status_history` / `order_status_history` | any active staff | nobody — populated only by the `AFTER UPDATE` triggers |
-| `discounts` | WAITER/OWNER/ADMIN | OWNER/ADMIN only |
-| `invoices` / `invoice_items` / `payments` / `payment_refunds` | **OWNER/ADMIN only** | OWNER/ADMIN only, mostly via `generate_invoice`/`record_payment`/`process_refund`. CHEF and WAITER have **no access at all**, per spec section 18 |
+| `discounts` | WAITER/FRONTDESK/OWNER/ADMIN (apply only) | OWNER/ADMIN only (define/edit) |
+| `invoices` / `invoice_items` / `payments` / `payment_refunds` | **OWNER/ADMIN only** | OWNER/ADMIN only, mostly via `generate_invoice`/`record_payment`/`process_refund`. CHEF, WAITER, and FRONTDESK have **no access at all**, per spec section 18 |
 | `notifications` | recipient (`recipient_id = self`) or broadcast to the caller's role | recipients may mark their own notification read; creation is RPC/trigger-only |
+| `customer_order_requests` | WAITER/FRONTDESK/OWNER/ADMIN (restaurant-wide) | **nobody, at the table level** — not even OWNER/ADMIN; every write is via `submit_customer_order_request()` (anon), `approve_customer_order_request()`/`reject_customer_order_request()` (staff) |
 | `inventory_ingredients` / `suppliers` / `purchases` / `recipes` | OWNER/ADMIN only | OWNER/ADMIN only |
 | `inventory_transactions` | OWNER/ADMIN only | system only, via `deduct_inventory_for_order()` |
 | `expenses` | OWNER/ADMIN only | OWNER/ADMIN only |
@@ -76,6 +82,37 @@ change — price, quantity, name, and which order/batch it belongs to cannot.
   `CANCELLED`, its status can never change again (checked before every update,
   including from within the RPCs — none of them ever attempt to leave a terminal
   state, so this never collides with legitimate traffic).
+
+## Anonymous access (QR self-ordering)
+
+`0013_customer_qr_ordering.sql` is the first place this app grants anything to the
+`anon` Postgres role (an unauthenticated customer scanning a table's QR code — no
+`auth.uid()`, no `profiles` row). The design keeps that surface as small and
+auditable as possible:
+
+- **Reads**: one additive, narrowly-scoped `anon` SELECT policy per menu table
+  (`menu_categories`/`menu_items`/`menu_item_variants`/`menu_item_addons`), limited to
+  `is_active`/`is_available` and not-archived rows. This is deliberately *not*
+  further scoped to "only the restaurant behind this QR code" — menu content (names,
+  prices) isn't sensitive, so a public menu-read endpoint for any restaurant is an
+  acceptable simplification. These policies are additive to, and don't replace, the
+  staff-only ones above (permissive RLS policies OR together).
+- **Writes**: zero direct `anon` RLS grants on any table, anywhere — not even on
+  `customer_order_requests`, the table the customer's own submission ends up in.
+  Every anonymous interaction goes through a `SECURITY DEFINER` RPC that does its own
+  validation instead of relying on RLS:
+  - `resolve_table_by_qr(table_id, qr_token)` and `submit_customer_order_request(...)`
+    both check `qr_token` against `restaurant_tables.qr_token` before doing anything —
+    this is the "table credential." A wrong or stale token (e.g. after
+    `regenerate_table_qr_token()`) raises an error, same as a 404 would.
+  - `get_customer_order_request_status(request_id, request_token)` additionally
+    requires `request_token`, generated fresh per submission — the id alone doesn't
+    work, so one customer can never poll another's request.
+  - `approve_customer_order_request()` / `reject_customer_order_request()` are
+    `authenticated`-only (never granted to `anon`) and still do their own
+    `is_active_staff(restaurant_id, ['WAITER','FRONTDESK','OWNER','ADMIN'])` check —
+    exactly the existing "RPC does its own authorization, RLS isn't the only gate"
+    pattern used everywhere else in this file.
 
 ## Cross-restaurant isolation
 

@@ -16,7 +16,14 @@ import { CartDrawer } from '@/features/waiter/CartDrawer'
 import { MenuBrowser } from '@/features/waiter/MenuBrowser'
 import { useOrderCart } from '@/features/waiter/useOrderCart'
 import { formatNPR } from '@/lib/currency'
+import { supabase } from '@/integrations/supabase/client'
 import { listDiscounts } from '@/services/billing'
+import {
+  approveCustomerOrderRequest,
+  listPendingCustomerRequests,
+  rejectCustomerOrderRequest,
+  type CustomerOrderRequest,
+} from '@/services/customerRequests'
 import {
   addOrderBatch,
   applyDiscount,
@@ -25,8 +32,9 @@ import {
   listOrderForTable,
   requestBill,
   updateOrderItemStatus,
+  type Order,
 } from '@/services/orders'
-import { holdOrder, listTables, mergeTables, type RestaurantTable } from '@/services/tables'
+import { closeTable, holdOrder, listTables, mergeTables, type RestaurantTable } from '@/services/tables'
 
 function NewOrderDialog({
   table,
@@ -296,6 +304,172 @@ function MergeIntoTableDialog({
   )
 }
 
+type MenuLookup = Map<string, string>
+
+function RequestItemsPreview({ items, lookup }: { items: CustomerOrderRequest['items']; lookup: MenuLookup }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      {items.map((item, i) => (
+        <div key={i} className="text-sm">
+          <span className="font-medium">
+            {item.quantity}× {lookup.get(item.menu_item_id) ?? 'Unknown item'}
+            {item.variant_id ? ` (${lookup.get(item.variant_id) ?? 'variant'})` : ''}
+          </span>
+          {item.special_instructions && (
+            <span className="text-muted-foreground italic"> — {item.special_instructions}</span>
+          )}
+          {item.addon_ids.length > 0 && (
+            <span className="text-muted-foreground"> · {item.addon_ids.length} add-on(s)</span>
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function ReviewCustomerRequestDialog({
+  table,
+  requests,
+  open,
+  onOpenChange,
+  onDone,
+}: {
+  table: RestaurantTable
+  requests: CustomerOrderRequest[]
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onDone: () => void
+}) {
+  const [rejectingId, setRejectingId] = useState<string | null>(null)
+  const [reason, setReason] = useState('')
+  const [submittingId, setSubmittingId] = useState<string | null>(null)
+
+  const menuItemIds = [...new Set(requests.flatMap((r) => r.items.map((i) => i.menu_item_id)))]
+  const variantIds = [...new Set(requests.flatMap((r) => r.items.flatMap((i) => (i.variant_id ? [i.variant_id] : []))))]
+
+  const lookupQuery = useQuery({
+    queryKey: ['customerRequestMenuLookup', menuItemIds, variantIds],
+    queryFn: async (): Promise<MenuLookup> => {
+      const [{ data: items, error: itemsError }, { data: variants, error: variantsError }] = await Promise.all([
+        menuItemIds.length > 0
+          ? supabase.from('menu_items').select('id, name').in('id', menuItemIds)
+          : Promise.resolve({ data: [], error: null }),
+        variantIds.length > 0
+          ? supabase.from('menu_item_variants').select('id, name').in('id', variantIds)
+          : Promise.resolve({ data: [], error: null }),
+      ])
+      if (itemsError) throw itemsError
+      if (variantsError) throw variantsError
+      const lookup: MenuLookup = new Map()
+      for (const item of items ?? []) lookup.set(item.id, item.name)
+      for (const variant of variants ?? []) lookup.set(variant.id, variant.name)
+      return lookup
+    },
+    enabled: open,
+  })
+
+  async function handleApprove(requestId: string) {
+    setSubmittingId(requestId)
+    try {
+      await approveCustomerOrderRequest(requestId)
+      toast.success('Order approved and sent to the kitchen')
+      onDone()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not approve order')
+    } finally {
+      setSubmittingId(null)
+    }
+  }
+
+  async function handleReject(requestId: string) {
+    if (!reason.trim()) {
+      toast.error('Enter a reason for the customer')
+      return
+    }
+    setSubmittingId(requestId)
+    try {
+      await rejectCustomerOrderRequest(requestId, reason.trim())
+      toast.success('Request rejected')
+      setRejectingId(null)
+      setReason('')
+      onDone()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not reject request')
+    } finally {
+      setSubmittingId(null)
+    }
+  }
+
+  const lookup = lookupQuery.data ?? new Map()
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Self-order requests — {table.table_number}</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col gap-4">
+          {requests.map((request) => (
+            <div key={request.id} className="flex flex-col gap-2 rounded-lg border p-3">
+              <div className="text-muted-foreground text-sm">
+                {request.customer_name ?? 'Guest'} · {request.customer_count ?? '—'} guests
+              </div>
+              <RequestItemsPreview items={request.items} lookup={lookup} />
+              {rejectingId === request.id ? (
+                <div className="flex flex-col gap-2">
+                  <Input
+                    placeholder="Reason for the customer"
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                  />
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => {
+                        setRejectingId(null)
+                        setReason('')
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      className="flex-1"
+                      disabled={submittingId === request.id}
+                      onClick={() => void handleReject(request.id)}
+                    >
+                      Confirm reject
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    disabled={submittingId === request.id}
+                    onClick={() => setRejectingId(request.id)}
+                  >
+                    Reject
+                  </Button>
+                  <Button
+                    className="flex-1"
+                    disabled={submittingId === request.id}
+                    onClick={() => void handleApprove(request.id)}
+                  >
+                    Approve
+                  </Button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function TableOrderDialog({
   table,
   allTables,
@@ -372,6 +546,17 @@ function TableOrderDialog({
     }
   }
 
+  async function handleClearTable() {
+    try {
+      await closeTable(table.id)
+      toast.success(`${table.table_number} cleared`)
+      onOpenChange(false)
+      onChanged()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not clear table')
+    }
+  }
+
   const order = orderQuery.data
 
   return (
@@ -384,7 +569,12 @@ function TableOrderDialog({
         </DialogHeader>
 
         {orderQuery.isLoading && <Skeleton className="h-40" />}
-        {!orderQuery.isLoading && !order && <EmptyState title="No active order on this table" />}
+        {!orderQuery.isLoading && !order && (
+          <div className="flex flex-col gap-3">
+            <EmptyState title="No active order on this table" description="The bill for this table has already been settled, cancelled, or written off." />
+            <Button onClick={handleClearTable}>Clear table</Button>
+          </div>
+        )}
 
         {order && (
           <div className="flex flex-col gap-4">
@@ -469,15 +659,53 @@ export function WaiterTablesPage() {
   const restaurantId = useRestaurantId()
   const queryClient = useQueryClient()
   const [selectedTable, setSelectedTable] = useState<RestaurantTable | null>(null)
+  const [reviewTable, setReviewTable] = useState<RestaurantTable | null>(null)
 
   const tablesQuery = useQuery({
     queryKey: ['tables', restaurantId],
     queryFn: () => listTables(restaurantId),
     refetchInterval: 15000,
   })
+  const occupiedTableIds = (tablesQuery.data ?? [])
+    .filter((t) => t.status === 'OCCUPIED' || t.status === 'BILL_REQUESTED')
+    .map((t) => t.id)
+  const activeOrdersQuery = useQuery({
+    queryKey: ['activeOrdersForTables', occupiedTableIds],
+    queryFn: () => listActiveOrdersForTables(occupiedTableIds),
+    enabled: occupiedTableIds.length > 0,
+  })
+  const orderByTableId = new Map((activeOrdersQuery.data ?? []).map((o): [string, Order] => [o.table_id!, o]))
+
+  const pendingRequestsQuery = useQuery({
+    queryKey: ['pendingCustomerRequests', restaurantId],
+    queryFn: () => listPendingCustomerRequests(restaurantId),
+    refetchInterval: 10000,
+  })
+  const pendingRequestsByTableId = new Map<string, CustomerOrderRequest[]>()
+  for (const request of pendingRequestsQuery.data ?? []) {
+    const list = pendingRequestsByTableId.get(request.table_id) ?? []
+    list.push(request)
+    pendingRequestsByTableId.set(request.table_id, list)
+  }
 
   function refresh() {
     void queryClient.invalidateQueries({ queryKey: ['tables', restaurantId] })
+    void queryClient.invalidateQueries({ queryKey: ['activeOrdersForTables'] })
+    void queryClient.invalidateQueries({ queryKey: ['pendingCustomerRequests', restaurantId] })
+  }
+
+  function canClear(table: RestaurantTable) {
+    return table.status !== 'AVAILABLE' && table.status !== 'RESERVED' && !orderByTableId.has(table.id)
+  }
+
+  async function handleClearTable(table: RestaurantTable) {
+    try {
+      await closeTable(table.id)
+      toast.success(`${table.table_number} cleared`)
+      refresh()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not clear table')
+    }
   }
 
   if (tablesQuery.isLoading) {
@@ -504,24 +732,52 @@ export function WaiterTablesPage() {
         <EmptyState title="No tables yet" description="Ask an admin to set up tables." />
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {tables.map((table) => (
-            <Card key={table.id} className="cursor-pointer transition-colors hover:border-primary" onClick={() => setSelectedTable(table)}>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle>{table.table_number}</CardTitle>
-                  <StatusBadge status={table.status} />
-                </div>
-              </CardHeader>
-              <CardContent className="text-muted-foreground flex items-center gap-1.5 text-sm">
-                <Users className="size-3.5" /> Seats {table.capacity}
-                {table.current_customer_count ? ` · ${table.current_customer_count} seated` : ''}
-              </CardContent>
-            </Card>
-          ))}
+          {tables.map((table) => {
+            const pendingRequests = pendingRequestsByTableId.get(table.id) ?? []
+            return (
+              <Card key={table.id} className="cursor-pointer transition-colors hover:border-primary" onClick={() => setSelectedTable(table)}>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <CardTitle>{table.table_number}</CardTitle>
+                    <StatusBadge status={table.status} />
+                  </div>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-2 text-sm">
+                  <p className="text-muted-foreground flex items-center gap-1.5">
+                    <Users className="size-3.5" /> Seats {table.capacity}
+                    {table.current_customer_count ? ` · ${table.current_customer_count} seated` : ''}
+                  </p>
+                  {pendingRequests.length > 0 && (
+                    <Button
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setReviewTable(table)
+                      }}
+                    >
+                      Review order ({pendingRequests.length})
+                    </Button>
+                  )}
+                  {canClear(table) && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        void handleClearTable(table)
+                      }}
+                    >
+                      Clear
+                    </Button>
+                  )}
+                </CardContent>
+              </Card>
+            )
+          })}
         </div>
       )}
 
-      {selectedTable && selectedTable.status === 'AVAILABLE' && (
+      {selectedTable && (selectedTable.status === 'AVAILABLE' || selectedTable.status === 'RESERVED') && (
         <NewOrderDialog
           table={selectedTable}
           open={!!selectedTable}
@@ -529,13 +785,22 @@ export function WaiterTablesPage() {
           onCreated={refresh}
         />
       )}
-      {selectedTable && selectedTable.status !== 'AVAILABLE' && (
+      {selectedTable && selectedTable.status !== 'AVAILABLE' && selectedTable.status !== 'RESERVED' && (
         <TableOrderDialog
           table={selectedTable}
           allTables={tables}
           open={!!selectedTable}
           onOpenChange={(open) => !open && setSelectedTable(null)}
           onChanged={refresh}
+        />
+      )}
+      {reviewTable && (pendingRequestsByTableId.get(reviewTable.id)?.length ?? 0) > 0 && (
+        <ReviewCustomerRequestDialog
+          table={reviewTable}
+          requests={pendingRequestsByTableId.get(reviewTable.id) ?? []}
+          open={!!reviewTable}
+          onOpenChange={(open) => !open && setReviewTable(null)}
+          onDone={refresh}
         />
       )}
     </div>

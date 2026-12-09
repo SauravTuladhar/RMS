@@ -5,7 +5,7 @@
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
-export type AppRole = 'OWNER' | 'ADMIN' | 'WAITER' | 'CHEF'
+export type AppRole = 'OWNER' | 'ADMIN' | 'WAITER' | 'CHEF' | 'FRONTDESK'
 export type OrderType = 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY'
 export type OrderStatus =
   | 'OPEN'
@@ -38,6 +38,8 @@ export type NotificationType =
   | 'LOW_STOCK'
   | 'PAYMENT_RECORDED'
   | 'GENERAL'
+  | 'CUSTOMER_ORDER_REQUEST'
+export type CustomerOrderRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
 
 export type OrderItemAddonSnapshot = {
   name: string
@@ -135,6 +137,7 @@ type RestaurantTableRow = {
   status: TableStatus
   current_customer_count: number | null
   is_archived: boolean
+  qr_token: string
   created_at: string
   updated_at: string
 }
@@ -147,8 +150,40 @@ type RestaurantTableInsert = {
   status?: TableStatus
   current_customer_count?: number | null
   is_archived?: boolean
+  qr_token?: string
   created_at?: string
   updated_at?: string
+}
+
+type CustomerOrderRequestRow = {
+  id: string
+  restaurant_id: string
+  table_id: string
+  customer_name: string | null
+  customer_count: number | null
+  items: Json
+  status: CustomerOrderRequestStatus
+  rejection_reason: string | null
+  order_id: string | null
+  reviewed_by: string | null
+  reviewed_at: string | null
+  request_token: string
+  created_at: string
+}
+type CustomerOrderRequestInsert = {
+  id?: string
+  restaurant_id: string
+  table_id: string
+  customer_name?: string | null
+  customer_count?: number | null
+  items: Json
+  status?: CustomerOrderRequestStatus
+  rejection_reason?: string | null
+  order_id?: string | null
+  reviewed_by?: string | null
+  reviewed_at?: string | null
+  request_token?: string
+  created_at?: string
 }
 
 type MenuCategoryRow = {
@@ -784,6 +819,7 @@ export type Database = {
       inventory_transactions: Table<InventoryTransactionRow, InventoryTransactionInsert>
       expenses: Table<ExpenseRow, ExpenseInsert>
       audit_logs: Table<AuditLogRow, AuditLogInsert>
+      customer_order_requests: Table<CustomerOrderRequestRow, CustomerOrderRequestInsert>
     }
     Views: Record<string, never>
     Functions: {
@@ -864,6 +900,36 @@ export type Database = {
         }
         Returns: string
       }
+      resolve_table_by_qr: {
+        Args: { p_table_id: string; p_qr_token: string }
+        Returns: Json
+      }
+      submit_customer_order_request: {
+        Args: {
+          p_table_id: string
+          p_qr_token: string
+          p_customer_name: string | null
+          p_customer_count: number | null
+          p_items: Json
+        }
+        Returns: Json
+      }
+      get_customer_order_request_status: {
+        Args: { p_request_id: string; p_request_token: string }
+        Returns: Json
+      }
+      approve_customer_order_request: {
+        Args: { p_request_id: string }
+        Returns: string
+      }
+      reject_customer_order_request: {
+        Args: { p_request_id: string; p_reason: string }
+        Returns: undefined
+      }
+      regenerate_table_qr_token: {
+        Args: { p_table_id: string }
+        Returns: string
+      }
     }
     Enums: {
       app_role: AppRole
@@ -877,6 +943,7 @@ export type Database = {
       inventory_transaction_type: InventoryTransactionType
       expense_category: ExpenseCategory
       notification_type: NotificationType
+      customer_order_request_status: CustomerOrderRequestStatus
     }
   }
 }

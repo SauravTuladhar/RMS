@@ -7,6 +7,8 @@ export function roleHome(role: AppRole) {
       return '/admin/dashboard'
     case 'WAITER':
       return '/waiter/dashboard'
+    case 'FRONTDESK':
+      return '/frontdesk/dashboard'
     case 'CHEF':
       return '/chef/dashboard'
   }

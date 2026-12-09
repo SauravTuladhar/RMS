@@ -12,7 +12,8 @@ across that boundary.
 restaurants
   └─ profiles            (restaurant_id, role)
   └─ restaurant_settings (1:1 — tax %, service charge %, sequence counters)
-  └─ restaurant_tables
+  └─ restaurant_tables   (qr_token — the public self-order "credential")
+  │    └─ customer_order_requests (PENDING until a staff member approves/rejects it)
   └─ menu_categories
   │    └─ menu_items
   │         ├─ menu_item_variants
@@ -28,7 +29,8 @@ restaurants
 ## The order lifecycle
 
 ```
-restaurant_tables (AVAILABLE)
+restaurant_tables (AVAILABLE or RESERVED — seating an arriving guest at a
+                    reserved table uses the same RPC, since 0012)
         │  create_order_with_items()
         ▼
      orders (OPEN) ──1:1──► order_batches #1 ──1:N──► order_items (NEW × n)
@@ -56,6 +58,38 @@ restaurant_tables (AVAILABLE)
         ▼
      restaurant_tables (AVAILABLE again)
 ```
+
+## The QR self-ordering lifecycle
+
+A customer-submitted request is never written straight into `orders` — it sits in its
+own table until a staff member reviews it, at which point it's handed to the *same*
+RPCs a staff-entered order would use:
+
+```
+(customer scans the table's QR code — resolve_table_by_qr() validates qr_token)
+        │  submit_customer_order_request()
+        ▼
+  customer_order_requests (PENDING) ── notifications → WAITER/FRONTDESK/OWNER/ADMIN
+        │
+        │  staff reviews on the Tables page
+        ├─ reject_customer_order_request(reason) ──► customer_order_requests (REJECTED)
+        │
+        └─ approve_customer_order_request()
+                │  table already has an active order?
+                ├─ yes ─► add_order_batch(existing_order_id, items)
+                └─ no  ─► create_order_with_items(table_id, ..., items)
+                ▼
+     customer_order_requests (APPROVED, order_id set) ──► orders (OPEN/IN_PROGRESS/...)
+                                                            follows the normal lifecycle above
+```
+
+The approving staff member's own `auth.uid()` is attributed to the resulting order
+(the nested RPC calls don't change that), and all pricing/availability validation
+happens exactly once, inside `create_order_with_items`/`add_order_batch`'s existing
+call to `insert_priced_order_items` — the request's stored `items` jsonb is handed to
+them unvalidated and unpriced. The customer's browser polls
+`get_customer_order_request_status()` (gated by `request_token`, not just the row id)
+to watch Pending → Approved/Rejected.
 
 Key relationships enforced by foreign keys + constraints, not just application logic:
 

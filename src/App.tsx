@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { Skeleton } from '@/components/ui/skeleton'
 import { RequireGuest, RequireNoProfileYet, RootRedirect } from '@/routes/guards'
-import { ADMIN_NAV, CHEF_NAV, WAITER_NAV } from '@/routes/navItems'
+import { ADMIN_NAV, CHEF_NAV, FRONTDESK_NAV, WAITER_NAV } from '@/routes/navItems'
 import { RoleLayout } from '@/routes/RoleLayout'
 import { NotificationsList } from '@/components/common/NotificationsList'
 
@@ -32,6 +32,8 @@ const WaiterTablesPage = lazy(() => import('@/features/waiter/WaiterTablesPage')
 const ChefDashboardPage = lazy(() => import('@/features/chef/ChefDashboardPage').then((m) => ({ default: m.ChefDashboardPage })))
 const ChefOrdersPage = lazy(() => import('@/features/chef/ChefOrdersPage').then((m) => ({ default: m.ChefOrdersPage })))
 const ChefCompletedPage = lazy(() => import('@/features/chef/ChefCompletedPage').then((m) => ({ default: m.ChefCompletedPage })))
+
+const CustomerOrderPage = lazy(() => import('@/features/customer/CustomerOrderPage').then((m) => ({ default: m.CustomerOrderPage })))
 
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })))
 
@@ -83,6 +85,7 @@ function App() {
             </RequireNoProfileYet>
           }
         />
+        <Route path="/order/:tableId/:qrToken" element={<CustomerOrderPage />} />
 
         <Route element={<RoleLayout roles={['OWNER', 'ADMIN']} navItems={ADMIN_NAV} />}>
           <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
@@ -105,6 +108,22 @@ function App() {
           <Route path="/waiter/menu" element={<WaiterMenuPage />} />
           <Route
             path="/waiter/notifications"
+            element={
+              <div className="flex flex-col gap-4">
+                <h1 className="text-2xl font-semibold">Notifications</h1>
+                <NotificationsList />
+              </div>
+            }
+          />
+        </Route>
+
+        <Route element={<RoleLayout roles={['FRONTDESK']} navItems={FRONTDESK_NAV} />}>
+          <Route path="/frontdesk/dashboard" element={<WaiterDashboardPage />} />
+          <Route path="/frontdesk/tables" element={<WaiterTablesPage />} />
+          <Route path="/frontdesk/orders" element={<WaiterOrdersPage />} />
+          <Route path="/frontdesk/menu" element={<WaiterMenuPage />} />
+          <Route
+            path="/frontdesk/notifications"
             element={
               <div className="flex flex-col gap-4">
                 <h1 className="text-2xl font-semibold">Notifications</h1>

@@ -74,3 +74,9 @@ export async function mergeTables(primaryOrderId: string, secondaryOrderId: stri
   })
   if (error) throw error
 }
+
+export async function regenerateTableQr(tableId: string) {
+  const { data, error } = await supabase.rpc('regenerate_table_qr_token', { p_table_id: tableId })
+  if (error) throw error
+  return data
+}

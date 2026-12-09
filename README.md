@@ -1,8 +1,9 @@
 # Restaurant Management System (RMS)
 
-A multi-role restaurant management system — Owner/Admin, Waiter, and Chef/Kitchen
-dashboards — built on React, TypeScript, Vite, Tailwind CSS, shadcn/ui, and Supabase
-(Postgres, Auth, Realtime, Storage).
+A multi-role restaurant management system — Owner/Admin, Waiter, FrontDesk, and
+Chef/Kitchen dashboards, plus QR-code customer self-ordering — built on React,
+TypeScript, Vite, Tailwind CSS, shadcn/ui, and Supabase (Postgres, Auth, Realtime,
+Storage).
 
 ## Status
 
@@ -17,15 +18,26 @@ specification). Completed so far:
   [DATABASE_RELATIONSHIPS.md](./DATABASE_RELATIONSHIPS.md),
   [RLS_POLICIES.md](./RLS_POLICIES.md), and [DATABASE_SETUP.md](./DATABASE_SETUP.md).
 - **Phase 3 — Frontend**: authentication (login/signup/forgot/reset/complete-setup),
-  role-based routing and guards, and the three dashboards —
-  - **Admin/Owner**: dashboard, orders, billing, tables, menu, categories, staff,
-    reports, inventory, expenses, settings.
-  - **Waiter**: dashboard, tables, menu browsing + cart, order placement,
-    notifications.
+  role-based routing and guards, and the dashboards —
+  - **Admin/Owner**: dashboard, orders, billing, tables (incl. QR code
+    view/print/regenerate per table), menu, categories, staff, reports, inventory,
+    expenses, settings.
+  - **Waiter** and **FrontDesk**: the same dashboard pages (FrontDesk is the same
+    operational permission set as Waiter — seat/order/hold/merge/clear tables, apply
+    discounts, mark items served — just without table setup or discount-code
+    authoring) — dashboard, tables, menu browsing + cart, order placement,
+    notifications, reviewing/approving customer self-order requests.
   - **Chef/Kitchen**: dashboard, live order queue, completed orders, notifications.
 
   Each dashboard is backed by a `services/` data-access layer that wraps the
   Supabase RPCs and tables, with realtime updates via `useRealtimeTable`.
+- **Phase 4 — QR self-ordering**: each table gets a unique, scannable link a customer
+  can use to browse the menu and submit an order from their own phone with no login.
+  The request lands as a pending item a Waiter/FrontDesk reviews and approves/rejects
+  from the Tables page; an approved request becomes a normal order through the exact
+  same kitchen pipeline as a staff-entered one, and the customer sees a live status
+  page (Pending → Approved/Rejected). See [USER_GUIDE.md](./USER_GUIDE.md) for the
+  walkthrough.
 
 Not yet built: automated tests (`tests/unit`, `tests/integration`, `tests/e2e` exist
 but are empty) and a production deployment pipeline.
@@ -71,18 +83,19 @@ src/
     ui/         shadcn/ui primitives
   features/
     auth/       login, signup, forgot/reset password, complete-setup, AuthProvider/useAuth
-    admin/      Owner/Admin dashboard pages (orders, billing, tables, menu, staff, reports, inventory, expenses, settings)
-    waiter/     Waiter dashboard pages, menu browser, order cart
+    admin/      Owner/Admin dashboard pages (orders, billing, tables + QR codes, menu, staff, reports, inventory, expenses, settings)
+    waiter/     Waiter/FrontDesk dashboard pages, menu browser, order cart (both roles mount the same components under /waiter and /frontdesk)
     chef/       Chef/Kitchen dashboard pages (live queue, completed orders)
+    customer/   public, unauthenticated QR self-order page (CustomerOrderPage)
   hooks/        useRestaurantId, useRealtimeTable, useDateRangeFilter
   integrations/supabase/   Supabase client + generated/hand-written types
   lib/          generic helpers (cn, currency, dateRanges, csv, excel, queryClient)
-  services/     data-access layer wrapping Supabase tables/RPCs (orders, billing, menu, tables, inventory, expenses, staff, reports, notifications, settings, audit)
+  services/     data-access layer wrapping Supabase tables/RPCs (orders, billing, menu, tables, inventory, expenses, staff, reports, notifications, settings, audit, customerRequests, customerOrdering)
   routes/       route definitions, role-based guards, nav items, role-home redirects
   pages/        top-level route components (NotFoundPage)
 
 supabase/
-  migrations/   version-controlled SQL, applied in order (0001–0010)
+  migrations/   version-controlled SQL, applied in order (0001–0013)
   functions/    Edge Functions (service-role operations, e.g. create-staff)
   seed.sql      development seed data
 
@@ -92,6 +105,8 @@ tests/
 
 ## Documentation
 
+- [USER_GUIDE.md](./USER_GUIDE.md) — how to actually use the app, role by role
+  (Owner/Admin, Waiter/FrontDesk, Chef) plus the customer QR self-ordering flow.
 - [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md) — every table, column, and constraint.
 - [DATABASE_RELATIONSHIPS.md](./DATABASE_RELATIONSHIPS.md) — how the order → invoice →
   payment lifecycle and multi-tenancy fit together.
@@ -99,7 +114,7 @@ tests/
 - [DATABASE_SETUP.md](./DATABASE_SETUP.md) — creating a Supabase project, applying
   migrations, seeding data, creating the first Owner.
 - [SETUP_GUIDE.md](./SETUP_GUIDE.md) — full local setup: environment variables, auth,
-  and running the Admin/Waiter/Chef dashboards.
+  and running the Admin/Waiter/FrontDesk/Chef dashboards.
 - [API_DOCUMENTATION.md](./API_DOCUMENTATION.md) — the Supabase RPC surface and the
   `services/` layer that wraps it.
 - [TESTING_GUIDE.md](./TESTING_GUIDE.md) — test layout and what's covered so far.
