@@ -1,0 +1,355 @@
+import { useQuery } from '@tanstack/react-query'
+import { Download } from 'lucide-react'
+import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { DateRangeFilter } from '@/components/common/DateRangeFilter'
+import { EmptyState } from '@/components/common/EmptyState'
+import { useDateRangeFilter } from '@/hooks/useDateRangeFilter'
+import { useRestaurantId } from '@/hooks/useRestaurantId'
+import { downloadCsv } from '@/lib/csv'
+import { formatNPR } from '@/lib/currency'
+import { downloadXlsx } from '@/lib/excel'
+import { getOrdersReport, getPaymentReport, getProductReport, getSalesReport, getStaffReport } from '@/services/reports'
+
+const CHART_COLORS = ['#6366f1', '#22c55e', '#f59e0b', '#ef4444', '#06b6d4', '#8b5cf6']
+
+function StatCard({ label, value }: { label: string; value: string }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-sm font-normal text-muted-foreground">{label}</CardTitle>
+      </CardHeader>
+      <CardContent className="text-xl font-semibold">{value}</CardContent>
+    </Card>
+  )
+}
+
+function SalesTab({ range }: { range: { from: Date; to: Date } }) {
+  const restaurantId = useRestaurantId()
+  const query = useQuery({
+    queryKey: ['salesReport', restaurantId, range.from.toISOString(), range.to.toISOString()],
+    queryFn: () => getSalesReport(restaurantId, range),
+  })
+
+  if (query.isLoading) return <Skeleton className="h-64" />
+  if (!query.data) return <EmptyState title="Couldn't load sales report" />
+  const r = query.data
+
+  const exportHeaders = ['Date', 'Total']
+  const exportRows = r.dailyBreakdown.map((d) => [d.date, d.total])
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" size="sm" onClick={() => downloadCsv('sales-report.csv', exportHeaders, exportRows)}>
+          <Download /> Export CSV
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => downloadXlsx('sales-report.xlsx', exportHeaders, exportRows)}>
+          <Download /> Export .xlsx
+        </Button>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <StatCard label="Gross sales" value={formatNPR(r.grossSales)} />
+        <StatCard label="Discounts" value={formatNPR(r.discounts)} />
+        <StatCard label="Service charges" value={formatNPR(r.serviceCharges)} />
+        <StatCard label="Tax collected" value={formatNPR(r.taxCollected)} />
+        <StatCard label="Net sales" value={formatNPR(r.netSales)} />
+        <StatCard label="Orders" value={String(r.orderCount)} />
+      </div>
+      {r.dailyBreakdown.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Daily sales</CardTitle>
+          </CardHeader>
+          <CardContent className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={r.dailyBreakdown}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="date" fontSize={12} />
+                <YAxis fontSize={12} />
+                <Tooltip formatter={(v) => formatNPR(Number(v))} />
+                <Line type="monotone" dataKey="total" stroke={CHART_COLORS[0]} strokeWidth={2} />
+              </LineChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  )
+}
+
+function OrdersTab({ range }: { range: { from: Date; to: Date } }) {
+  const restaurantId = useRestaurantId()
+  const query = useQuery({
+    queryKey: ['ordersReport', restaurantId, range.from.toISOString(), range.to.toISOString()],
+    queryFn: () => getOrdersReport(restaurantId, range),
+  })
+
+  if (query.isLoading) return <Skeleton className="h-64" />
+  if (!query.data) return <EmptyState title="Couldn't load orders report" />
+  const r = query.data
+
+  const exportHeaders = ['Metric', 'Value']
+  const exportRows = [
+    ['Total orders', r.totalOrders],
+    ['Completed orders', r.completedOrders],
+    ['Cancelled orders', r.cancelledOrders],
+    ['Average order value', r.avgOrderValue],
+    ['Average prep time (min)', r.avgPrepMinutes ?? ''],
+  ]
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" size="sm" onClick={() => downloadCsv('orders-report.csv', exportHeaders, exportRows)}>
+          <Download /> Export CSV
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => downloadXlsx('orders-report.xlsx', exportHeaders, exportRows)}>
+          <Download /> Export .xlsx
+        </Button>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <StatCard label="Total orders" value={String(r.totalOrders)} />
+        <StatCard label="Completed" value={String(r.completedOrders)} />
+        <StatCard label="Cancelled" value={String(r.cancelledOrders)} />
+        <StatCard label="Avg order value" value={formatNPR(r.avgOrderValue)} />
+        <StatCard label="Avg prep time" value={r.avgPrepMinutes != null ? `${r.avgPrepMinutes.toFixed(1)} min` : '—'} />
+      </div>
+    </div>
+  )
+}
+
+function ProductsTab({ range }: { range: { from: Date; to: Date } }) {
+  const restaurantId = useRestaurantId()
+  const query = useQuery({
+    queryKey: ['productReport', restaurantId, range.from.toISOString(), range.to.toISOString()],
+    queryFn: () => getProductReport(restaurantId, range),
+  })
+
+  if (query.isLoading) return <Skeleton className="h-64" />
+  if (!query.data) return <EmptyState title="Couldn't load product report" />
+  const items = query.data.items
+
+  if (items.length === 0) return <EmptyState title="No sales in this range" />
+
+  const top10 = items.slice(0, 10)
+
+  const exportHeaders = ['Item', 'Quantity', 'Revenue']
+  const exportRows = items.map((i) => [i.name, i.quantity, i.revenue])
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" size="sm" onClick={() => downloadCsv('product-report.csv', exportHeaders, exportRows)}>
+          <Download /> Export CSV
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => downloadXlsx('product-report.xlsx', exportHeaders, exportRows)}>
+          <Download /> Export .xlsx
+        </Button>
+      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Top sellers</CardTitle>
+        </CardHeader>
+        <CardContent className="h-64">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={top10}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="name" fontSize={11} interval={0} angle={-25} textAnchor="end" height={60} />
+              <YAxis fontSize={12} />
+              <Tooltip formatter={(v) => formatNPR(Number(v))} />
+              <Bar dataKey="revenue" fill={CHART_COLORS[0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </CardContent>
+      </Card>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Item</TableHead>
+            <TableHead>Quantity sold</TableHead>
+            <TableHead>Revenue</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {items.map((item) => (
+            <TableRow key={item.name}>
+              <TableCell>{item.name}</TableCell>
+              <TableCell>{item.quantity}</TableCell>
+              <TableCell>{formatNPR(item.revenue)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
+
+function StaffTab({ range }: { range: { from: Date; to: Date } }) {
+  const restaurantId = useRestaurantId()
+  const query = useQuery({
+    queryKey: ['staffReport', restaurantId, range.from.toISOString(), range.to.toISOString()],
+    queryFn: () => getStaffReport(restaurantId, range),
+  })
+
+  if (query.isLoading) return <Skeleton className="h-64" />
+  if (!query.data) return <EmptyState title="Couldn't load staff report" />
+  const waiters = query.data.waiters
+
+  if (waiters.length === 0) return <EmptyState title="No completed orders in this range" />
+
+  const exportHeaders = ['Waiter', 'Orders', 'Sales']
+  const exportRows = waiters.map((w) => [w.name, w.orders, w.sales])
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" size="sm" onClick={() => downloadCsv('staff-report.csv', exportHeaders, exportRows)}>
+          <Download /> Export CSV
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => downloadXlsx('staff-report.xlsx', exportHeaders, exportRows)}>
+          <Download /> Export .xlsx
+        </Button>
+      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Sales by waiter</CardTitle>
+        </CardHeader>
+        <CardContent className="h-64">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={waiters}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="name" fontSize={12} />
+              <YAxis fontSize={12} />
+              <Tooltip formatter={(v) => formatNPR(Number(v))} />
+              <Bar dataKey="sales" fill={CHART_COLORS[1]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </CardContent>
+      </Card>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Waiter</TableHead>
+            <TableHead>Orders</TableHead>
+            <TableHead>Sales</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {waiters.map((w) => (
+            <TableRow key={w.waiterId}>
+              <TableCell>{w.name}</TableCell>
+              <TableCell>{w.orders}</TableCell>
+              <TableCell>{formatNPR(w.sales)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
+
+function PaymentsTab({ range }: { range: { from: Date; to: Date } }) {
+  const restaurantId = useRestaurantId()
+  const query = useQuery({
+    queryKey: ['paymentReport', restaurantId, range.from.toISOString(), range.to.toISOString()],
+    queryFn: () => getPaymentReport(restaurantId, range),
+  })
+
+  if (query.isLoading) return <Skeleton className="h-64" />
+  if (!query.data) return <EmptyState title="Couldn't load payment report" />
+  const byMethod = query.data.byMethod
+
+  if (byMethod.length === 0) return <EmptyState title="No payments in this range" />
+
+  const exportHeaders = ['Method', 'Total']
+  const exportRows = byMethod.map((m) => [m.method, m.total])
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" size="sm" onClick={() => downloadCsv('payment-report.csv', exportHeaders, exportRows)}>
+          <Download /> Export CSV
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => downloadXlsx('payment-report.xlsx', exportHeaders, exportRows)}>
+          <Download /> Export .xlsx
+        </Button>
+      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Payments by method</CardTitle>
+        </CardHeader>
+        <CardContent className="h-64">
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie data={byMethod} dataKey="total" nameKey="method" cx="50%" cy="50%" outerRadius={90} label>
+                {byMethod.map((_, i) => (
+                  <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
+                ))}
+              </Pie>
+              <Tooltip formatter={(v) => formatNPR(Number(v))} />
+            </PieChart>
+          </ResponsiveContainer>
+        </CardContent>
+      </Card>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Method</TableHead>
+            <TableHead>Total</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {byMethod.map((m) => (
+            <TableRow key={m.method}>
+              <TableCell>{m.method}</TableCell>
+              <TableCell>{formatNPR(m.total)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
+
+export function AdminReportsPage() {
+  const dateFilter = useDateRangeFilter('thisMonth')
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold">Reports</h1>
+        <DateRangeFilter value={dateFilter} />
+      </div>
+
+      <Tabs defaultValue="sales">
+        <TabsList>
+          <TabsTrigger value="sales">Sales</TabsTrigger>
+          <TabsTrigger value="orders">Orders</TabsTrigger>
+          <TabsTrigger value="products">Products</TabsTrigger>
+          <TabsTrigger value="staff">Staff</TabsTrigger>
+          <TabsTrigger value="payments">Payments</TabsTrigger>
+        </TabsList>
+        <TabsContent value="sales">
+          <SalesTab range={dateFilter.range} />
+        </TabsContent>
+        <TabsContent value="orders">
+          <OrdersTab range={dateFilter.range} />
+        </TabsContent>
+        <TabsContent value="products">
+          <ProductsTab range={dateFilter.range} />
+        </TabsContent>
+        <TabsContent value="staff">
+          <StaffTab range={dateFilter.range} />
+        </TabsContent>
+        <TabsContent value="payments">
+          <PaymentsTab range={dateFilter.range} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}

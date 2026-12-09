@@ -1,15 +1,137 @@
-import { Button } from '@/components/ui/button'
+import { lazy, Suspense } from 'react'
+import { Route, Routes } from 'react-router-dom'
+import { Skeleton } from '@/components/ui/skeleton'
+import { RequireGuest, RequireNoProfileYet, RootRedirect } from '@/routes/guards'
+import { ADMIN_NAV, CHEF_NAV, WAITER_NAV } from '@/routes/navItems'
+import { RoleLayout } from '@/routes/RoleLayout'
+import { NotificationsList } from '@/components/common/NotificationsList'
+
+const CompleteSetupPage = lazy(() => import('@/features/auth/CompleteSetupPage').then((m) => ({ default: m.CompleteSetupPage })))
+const ForgotPasswordPage = lazy(() => import('@/features/auth/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage })))
+const LoginPage = lazy(() => import('@/features/auth/LoginPage').then((m) => ({ default: m.LoginPage })))
+const ResetPasswordPage = lazy(() => import('@/features/auth/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage })))
+const SignupPage = lazy(() => import('@/features/auth/SignupPage').then((m) => ({ default: m.SignupPage })))
+
+const AdminBillingPage = lazy(() => import('@/features/admin/BillingPage').then((m) => ({ default: m.AdminBillingPage })))
+const AdminCategoriesPage = lazy(() => import('@/features/admin/CategoriesPage').then((m) => ({ default: m.AdminCategoriesPage })))
+const AdminDashboardPage = lazy(() => import('@/features/admin/DashboardPage').then((m) => ({ default: m.AdminDashboardPage })))
+const AdminExpensesPage = lazy(() => import('@/features/admin/ExpensesPage').then((m) => ({ default: m.AdminExpensesPage })))
+const AdminInventoryPage = lazy(() => import('@/features/admin/InventoryPage').then((m) => ({ default: m.AdminInventoryPage })))
+const AdminMenuPage = lazy(() => import('@/features/admin/MenuPage').then((m) => ({ default: m.AdminMenuPage })))
+const AdminOrdersPage = lazy(() => import('@/features/admin/OrdersPage').then((m) => ({ default: m.AdminOrdersPage })))
+const AdminReportsPage = lazy(() => import('@/features/admin/ReportsPage').then((m) => ({ default: m.AdminReportsPage })))
+const AdminSettingsPage = lazy(() => import('@/features/admin/SettingsPage').then((m) => ({ default: m.AdminSettingsPage })))
+const AdminStaffPage = lazy(() => import('@/features/admin/StaffPage').then((m) => ({ default: m.AdminStaffPage })))
+const AdminTablesPage = lazy(() => import('@/features/admin/TablesPage').then((m) => ({ default: m.AdminTablesPage })))
+
+const WaiterDashboardPage = lazy(() => import('@/features/waiter/WaiterDashboardPage').then((m) => ({ default: m.WaiterDashboardPage })))
+const WaiterMenuPage = lazy(() => import('@/features/waiter/WaiterMenuPage').then((m) => ({ default: m.WaiterMenuPage })))
+const WaiterOrdersPage = lazy(() => import('@/features/waiter/WaiterOrdersPage').then((m) => ({ default: m.WaiterOrdersPage })))
+const WaiterTablesPage = lazy(() => import('@/features/waiter/WaiterTablesPage').then((m) => ({ default: m.WaiterTablesPage })))
+
+const ChefDashboardPage = lazy(() => import('@/features/chef/ChefDashboardPage').then((m) => ({ default: m.ChefDashboardPage })))
+const ChefOrdersPage = lazy(() => import('@/features/chef/ChefOrdersPage').then((m) => ({ default: m.ChefOrdersPage })))
+const ChefCompletedPage = lazy(() => import('@/features/chef/ChefCompletedPage').then((m) => ({ default: m.ChefCompletedPage })))
+
+const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })))
+
+function RouteFallback() {
+  return (
+    <div className="flex flex-1 flex-col gap-3 p-6">
+      <Skeleton className="h-8 w-48" />
+      <Skeleton className="h-64" />
+    </div>
+  )
+}
 
 function App() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 p-8 text-center">
-      <h1 className="text-2xl font-semibold">Restaurant Management System</h1>
-      <p className="text-muted-foreground max-w-md">
-        Project scaffold is ready. Authentication, routing, and the
-        role-based dashboards are implemented in the next phases.
-      </p>
-      <Button>Scaffold OK</Button>
-    </main>
+    <Suspense fallback={<RouteFallback />}>
+      <Routes>
+        <Route path="/" element={<RootRedirect />} />
+
+        <Route
+          path="/login"
+          element={
+            <RequireGuest>
+              <LoginPage />
+            </RequireGuest>
+          }
+        />
+        <Route
+          path="/signup"
+          element={
+            <RequireGuest>
+              <SignupPage />
+            </RequireGuest>
+          }
+        />
+        <Route
+          path="/forgot-password"
+          element={
+            <RequireGuest>
+              <ForgotPasswordPage />
+            </RequireGuest>
+          }
+        />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route
+          path="/complete-setup"
+          element={
+            <RequireNoProfileYet>
+              <CompleteSetupPage />
+            </RequireNoProfileYet>
+          }
+        />
+
+        <Route element={<RoleLayout roles={['OWNER', 'ADMIN']} navItems={ADMIN_NAV} />}>
+          <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+          <Route path="/admin/orders" element={<AdminOrdersPage />} />
+          <Route path="/admin/billing" element={<AdminBillingPage />} />
+          <Route path="/admin/tables" element={<AdminTablesPage />} />
+          <Route path="/admin/menu" element={<AdminMenuPage />} />
+          <Route path="/admin/categories" element={<AdminCategoriesPage />} />
+          <Route path="/admin/staff" element={<AdminStaffPage />} />
+          <Route path="/admin/reports" element={<AdminReportsPage />} />
+          <Route path="/admin/inventory" element={<AdminInventoryPage />} />
+          <Route path="/admin/expenses" element={<AdminExpensesPage />} />
+          <Route path="/admin/settings" element={<AdminSettingsPage />} />
+        </Route>
+
+        <Route element={<RoleLayout roles={['WAITER']} navItems={WAITER_NAV} />}>
+          <Route path="/waiter/dashboard" element={<WaiterDashboardPage />} />
+          <Route path="/waiter/tables" element={<WaiterTablesPage />} />
+          <Route path="/waiter/orders" element={<WaiterOrdersPage />} />
+          <Route path="/waiter/menu" element={<WaiterMenuPage />} />
+          <Route
+            path="/waiter/notifications"
+            element={
+              <div className="flex flex-col gap-4">
+                <h1 className="text-2xl font-semibold">Notifications</h1>
+                <NotificationsList />
+              </div>
+            }
+          />
+        </Route>
+
+        <Route element={<RoleLayout roles={['CHEF']} navItems={CHEF_NAV} />}>
+          <Route path="/chef/dashboard" element={<ChefDashboardPage />} />
+          <Route path="/chef/orders" element={<ChefOrdersPage />} />
+          <Route path="/chef/completed" element={<ChefCompletedPage />} />
+          <Route
+            path="/chef/notifications"
+            element={
+              <div className="flex flex-col gap-4">
+                <h1 className="text-2xl font-semibold">Notifications</h1>
+                <NotificationsList />
+              </div>
+            }
+          />
+        </Route>
+
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </Suspense>
   )
 }
 

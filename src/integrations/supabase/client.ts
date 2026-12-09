@@ -10,4 +10,13 @@ if (!supabaseUrl || !supabaseAnonKey) {
   )
 }
 
-export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey)
+export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    // Keeps a signed-in session across reloads/tabs and transparently refreshes the
+    // access token; detectSessionInUrl picks up the recovery token Supabase appends to
+    // the password-reset email link so ResetPasswordPage can read it.
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+  },
+})

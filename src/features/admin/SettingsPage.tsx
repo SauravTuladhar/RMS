@@ -1,0 +1,264 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { format } from 'date-fns'
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { DateRangeFilter } from '@/components/common/DateRangeFilter'
+import { EmptyState } from '@/components/common/EmptyState'
+import { useDateRangeFilter } from '@/hooks/useDateRangeFilter'
+import { useRestaurantId } from '@/hooks/useRestaurantId'
+import { listAuditLogs } from '@/services/audit'
+import { getRestaurant, getSettings, updateRestaurant, updateSettings } from '@/services/settings'
+import { listStaff } from '@/services/staff'
+
+function AuditLogTab() {
+  const restaurantId = useRestaurantId()
+  const dateFilter = useDateRangeFilter('last7')
+
+  const logsQuery = useQuery({
+    queryKey: ['auditLogs', restaurantId, dateFilter.range.from.toISOString(), dateFilter.range.to.toISOString()],
+    queryFn: () => listAuditLogs(restaurantId, { from: dateFilter.range.from, to: dateFilter.range.to }),
+  })
+  const staffQuery = useQuery({ queryKey: ['staff', restaurantId], queryFn: () => listStaff(restaurantId) })
+  const nameById = new Map((staffQuery.data ?? []).map((s) => [s.id, s.full_name]))
+
+  if (logsQuery.isLoading) return <Skeleton className="h-64" />
+  const logs = logsQuery.data ?? []
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex justify-end">
+        <DateRangeFilter value={dateFilter} />
+      </div>
+      {logs.length === 0 ? (
+        <EmptyState title="No activity in this range" />
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>When</TableHead>
+              <TableHead>Who</TableHead>
+              <TableHead>Action</TableHead>
+              <TableHead>Entity</TableHead>
+              <TableHead>Details</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {logs.map((log) => (
+              <TableRow key={log.id}>
+                <TableCell className="whitespace-nowrap text-sm">{format(new Date(log.created_at), 'MMM d, h:mm a')}</TableCell>
+                <TableCell className="text-sm">{log.actor_id ? nameById.get(log.actor_id) ?? 'Unknown' : 'System'}</TableCell>
+                <TableCell className="text-sm">{log.action}</TableCell>
+                <TableCell className="text-sm">{log.entity_type}</TableCell>
+                <TableCell className="max-w-xs truncate text-xs text-muted-foreground">{JSON.stringify(log.metadata)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </div>
+  )
+}
+
+export function AdminSettingsPage() {
+  const restaurantId = useRestaurantId()
+  const queryClient = useQueryClient()
+
+  const restaurantQuery = useQuery({ queryKey: ['restaurant', restaurantId], queryFn: () => getRestaurant(restaurantId) })
+  const settingsQuery = useQuery({ queryKey: ['settings', restaurantId], queryFn: () => getSettings(restaurantId) })
+
+  const [restaurantForm, setRestaurantForm] = useState<{
+    name: string
+    legal_name: string
+    address: string
+    phone: string
+    email: string
+  } | null>(null)
+  const [settingsForm, setSettingsForm] = useState<{
+    tax_percent: string
+    service_charge_percent: string
+    invoice_prefix: string
+    low_stock_notifications_enabled: boolean
+  } | null>(null)
+  const [savingRestaurant, setSavingRestaurant] = useState(false)
+  const [savingSettings, setSavingSettings] = useState(false)
+
+  if (restaurantForm === null && restaurantQuery.data) {
+    setRestaurantForm({
+      name: restaurantQuery.data.name,
+      legal_name: restaurantQuery.data.legal_name ?? '',
+      address: restaurantQuery.data.address ?? '',
+      phone: restaurantQuery.data.phone ?? '',
+      email: restaurantQuery.data.email ?? '',
+    })
+  }
+  if (settingsForm === null && settingsQuery.data) {
+    setSettingsForm({
+      tax_percent: String(settingsQuery.data.tax_percent),
+      service_charge_percent: String(settingsQuery.data.service_charge_percent),
+      invoice_prefix: settingsQuery.data.invoice_prefix,
+      low_stock_notifications_enabled: settingsQuery.data.low_stock_notifications_enabled,
+    })
+  }
+
+  async function handleSaveRestaurant() {
+    if (!restaurantForm || !restaurantQuery.data) return
+    setSavingRestaurant(true)
+    try {
+      await updateRestaurant(restaurantQuery.data.id, {
+        name: restaurantForm.name.trim(),
+        legal_name: restaurantForm.legal_name.trim() || null,
+        address: restaurantForm.address.trim() || null,
+        phone: restaurantForm.phone.trim() || null,
+        email: restaurantForm.email.trim() || null,
+      })
+      toast.success('Restaurant details updated')
+      void queryClient.invalidateQueries({ queryKey: ['restaurant', restaurantId] })
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not save restaurant details')
+    } finally {
+      setSavingRestaurant(false)
+    }
+  }
+
+  async function handleSaveSettings() {
+    if (!settingsForm || !settingsQuery.data) return
+    setSavingSettings(true)
+    try {
+      await updateSettings(settingsQuery.data.id, {
+        tax_percent: Number(settingsForm.tax_percent) || 0,
+        service_charge_percent: Number(settingsForm.service_charge_percent) || 0,
+        invoice_prefix: settingsForm.invoice_prefix.trim() || 'INV',
+        low_stock_notifications_enabled: settingsForm.low_stock_notifications_enabled,
+      })
+      toast.success('Settings updated')
+      void queryClient.invalidateQueries({ queryKey: ['settings', restaurantId] })
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not save settings')
+    } finally {
+      setSavingSettings(false)
+    }
+  }
+
+  if (restaurantQuery.isLoading || settingsQuery.isLoading) {
+    return (
+      <div className="flex flex-col gap-3">
+        <Skeleton className="h-64" />
+        <Skeleton className="h-48" />
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="text-2xl font-semibold">Settings</h1>
+
+      <Tabs defaultValue="general">
+        <TabsList>
+          <TabsTrigger value="general">General</TabsTrigger>
+          <TabsTrigger value="audit">Audit log</TabsTrigger>
+        </TabsList>
+        <TabsContent value="general">
+          <div className="flex flex-col gap-6">
+            {restaurantForm && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Restaurant profile</CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col gap-1.5">
+                      <Label>Name</Label>
+                      <Input value={restaurantForm.name} onChange={(e) => setRestaurantForm({ ...restaurantForm, name: e.target.value })} />
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <Label>Legal name</Label>
+                      <Input
+                        value={restaurantForm.legal_name}
+                        onChange={(e) => setRestaurantForm({ ...restaurantForm, legal_name: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label>Address</Label>
+                    <Input value={restaurantForm.address} onChange={(e) => setRestaurantForm({ ...restaurantForm, address: e.target.value })} />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col gap-1.5">
+                      <Label>Phone</Label>
+                      <Input value={restaurantForm.phone} onChange={(e) => setRestaurantForm({ ...restaurantForm, phone: e.target.value })} />
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <Label>Email</Label>
+                      <Input value={restaurantForm.email} onChange={(e) => setRestaurantForm({ ...restaurantForm, email: e.target.value })} />
+                    </div>
+                  </div>
+                  <Button onClick={handleSaveRestaurant} disabled={savingRestaurant} className="w-fit">
+                    {savingRestaurant ? 'Saving…' : 'Save restaurant details'}
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+
+            {settingsForm && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Billing &amp; operations</CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col gap-1.5">
+                      <Label>Tax (%)</Label>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        value={settingsForm.tax_percent}
+                        onChange={(e) => setSettingsForm({ ...settingsForm, tax_percent: e.target.value })}
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <Label>Service charge (%)</Label>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        value={settingsForm.service_charge_percent}
+                        onChange={(e) => setSettingsForm({ ...settingsForm, service_charge_percent: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label>Invoice prefix</Label>
+                    <Input
+                      value={settingsForm.invoice_prefix}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, invoice_prefix: e.target.value })}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <Label>Low stock notifications</Label>
+                    <Switch
+                      checked={settingsForm.low_stock_notifications_enabled}
+                      onCheckedChange={(v) => setSettingsForm({ ...settingsForm, low_stock_notifications_enabled: v })}
+                    />
+                  </div>
+                  <Button onClick={handleSaveSettings} disabled={savingSettings} className="w-fit">
+                    {savingSettings ? 'Saving…' : 'Save settings'}
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </TabsContent>
+        <TabsContent value="audit">
+          <AuditLogTab />
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}

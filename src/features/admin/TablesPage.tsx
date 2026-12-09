@@ -1,0 +1,358 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Grid2x2, LayoutList, Plus, Users } from 'lucide-react'
+import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { toast } from 'sonner'
+import { z } from 'zod'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { EmptyState } from '@/components/common/EmptyState'
+import { StatusBadge } from '@/components/common/StatusBadge'
+import { useRestaurantId } from '@/hooks/useRestaurantId'
+import { listActiveOrdersForTables, type Order } from '@/services/orders'
+import { archiveTable, createTable, listTables, mergeTables, type RestaurantTable, updateTable } from '@/services/tables'
+
+const TABLE_STATUSES = ['AVAILABLE', 'OCCUPIED', 'RESERVED', 'BILL_REQUESTED', 'CLEANING'] as const
+
+const tableSchema = z.object({
+  table_number: z.string().trim().min(1, 'Table number is required'),
+  capacity: z.coerce.number().int().min(1, 'Must be at least 1'),
+  location: z.string().trim().optional(),
+  status: z.enum(TABLE_STATUSES),
+})
+type TableFormInput = z.input<typeof tableSchema>
+type TableFormValues = z.output<typeof tableSchema>
+
+function TableFormDialog({
+  table,
+  trigger,
+  onSaved,
+}: {
+  table?: RestaurantTable
+  trigger: React.ReactNode
+  onSaved: () => void
+}) {
+  const restaurantId = useRestaurantId()
+  const [open, setOpen] = useState(false)
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setValue,
+    watch,
+    formState: { errors, isSubmitting },
+  } = useForm<TableFormInput, unknown, TableFormValues>({
+    resolver: zodResolver(tableSchema),
+    defaultValues: {
+      table_number: table?.table_number ?? '',
+      capacity: table?.capacity ?? 2,
+      location: table?.location ?? '',
+      status: table?.status ?? 'AVAILABLE',
+    },
+  })
+
+  async function onSubmit(values: TableFormValues) {
+    try {
+      if (table) {
+        await updateTable(table.id, { ...values, location: values.location || null })
+      } else {
+        await createTable({ ...values, location: values.location || null, restaurant_id: restaurantId })
+      }
+      toast.success(table ? 'Table updated' : 'Table created')
+      setOpen(false)
+      onSaved()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Something went wrong')
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (next) reset()
+      }}
+    >
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{table ? 'Edit table' : 'New table'}</DialogTitle>
+        </DialogHeader>
+        <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="table_number">Table number</Label>
+            <Input id="table_number" placeholder="Table 01" {...register('table_number')} />
+            {errors.table_number && <p className="text-destructive text-sm">{errors.table_number.message}</p>}
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="capacity">Capacity</Label>
+            <Input id="capacity" type="number" min={1} {...register('capacity')} />
+            {errors.capacity && <p className="text-destructive text-sm">{errors.capacity.message}</p>}
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="location">Location (optional)</Label>
+            <Input id="location" placeholder="Patio, 2nd floor…" {...register('location')} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label>Status</Label>
+            <Select value={watch('status')} onValueChange={(v) => setValue('status', v as TableFormValues['status'])}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {TABLE_STATUSES.map((status) => (
+                  <SelectItem key={status} value={status}>
+                    {status.replace(/_/g, ' ')}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? 'Saving…' : 'Save'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function MergeTableDialog({
+  table,
+  orderId,
+  candidates,
+  onDone,
+}: {
+  table: RestaurantTable
+  orderId: string
+  candidates: { table: RestaurantTable; orderId: string }[]
+  onDone: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [targetOrderId, setTargetOrderId] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  async function handleSubmit() {
+    if (!targetOrderId) {
+      toast.error('Pick a table to merge into')
+      return
+    }
+    setSubmitting(true)
+    try {
+      await mergeTables(targetOrderId, orderId)
+      toast.success(`${table.table_number} merged`)
+      setOpen(false)
+      onDone()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not merge tables')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+        Merge
+      </Button>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Merge {table.table_number} into…</DialogTitle>
+        </DialogHeader>
+        <p className="text-muted-foreground text-sm">
+          All items from {table.table_number}'s order move onto the order below; {table.table_number} is freed and
+          its order is cancelled as merged.
+        </p>
+        <div className="flex flex-col gap-1.5">
+          <Label>Destination table</Label>
+          <Select value={targetOrderId} onValueChange={setTargetOrderId}>
+            <SelectTrigger>
+              <SelectValue placeholder="Select a table" />
+            </SelectTrigger>
+            <SelectContent>
+              {candidates.map((c) => (
+                <SelectItem key={c.orderId} value={c.orderId}>
+                  {c.table.table_number}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <DialogFooter>
+          <Button onClick={handleSubmit} disabled={submitting}>
+            {submitting ? 'Merging…' : 'Merge'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function AdminTablesPage() {
+  const restaurantId = useRestaurantId()
+  const queryClient = useQueryClient()
+  const [view, setView] = useState<'grid' | 'list'>('grid')
+
+  const tablesQuery = useQuery({
+    queryKey: ['tables', restaurantId],
+    queryFn: () => listTables(restaurantId),
+  })
+  const occupiedTableIds = (tablesQuery.data ?? [])
+    .filter((t) => t.status === 'OCCUPIED' || t.status === 'BILL_REQUESTED')
+    .map((t) => t.id)
+  const activeOrdersQuery = useQuery({
+    queryKey: ['activeOrdersForTables', occupiedTableIds],
+    queryFn: () => listActiveOrdersForTables(occupiedTableIds),
+    enabled: occupiedTableIds.length > 0,
+  })
+  const orderByTableId = new Map((activeOrdersQuery.data ?? []).map((o): [string, Order] => [o.table_id!, o]))
+
+  function refresh() {
+    void queryClient.invalidateQueries({ queryKey: ['tables', restaurantId] })
+    void queryClient.invalidateQueries({ queryKey: ['activeOrdersForTables'] })
+  }
+
+  function mergeCandidatesFor(tableId: string) {
+    return (tablesQuery.data ?? [])
+      .filter((t) => t.id !== tableId && orderByTableId.has(t.id))
+      .map((t) => ({ table: t, orderId: orderByTableId.get(t.id)!.id }))
+  }
+
+  async function handleArchive(id: string) {
+    try {
+      await archiveTable(id)
+      toast.success('Table archived')
+      refresh()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not archive table')
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">Tables</h1>
+        <div className="flex items-center gap-2">
+          <div className="flex items-center rounded-lg border p-0.5">
+            <Button variant={view === 'grid' ? 'secondary' : 'ghost'} size="icon-sm" onClick={() => setView('grid')} type="button">
+              <Grid2x2 />
+            </Button>
+            <Button variant={view === 'list' ? 'secondary' : 'ghost'} size="icon-sm" onClick={() => setView('list')} type="button">
+              <LayoutList />
+            </Button>
+          </div>
+          <TableFormDialog
+            onSaved={refresh}
+            trigger={
+              <Button>
+                <Plus /> New table
+              </Button>
+            }
+          />
+        </div>
+      </div>
+
+      {tablesQuery.isLoading && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Skeleton key={i} className="h-32" />
+          ))}
+        </div>
+      )}
+
+      {tablesQuery.isError && (
+        <EmptyState title="Couldn't load tables" description={(tablesQuery.error as Error).message} />
+      )}
+
+      {tablesQuery.data?.length === 0 && (
+        <EmptyState title="No tables yet" description="Create your first table to start seating guests." />
+      )}
+
+      {tablesQuery.data && tablesQuery.data.length > 0 && view === 'grid' && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {tablesQuery.data.map((table) => (
+            <Card key={table.id}>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle>{table.table_number}</CardTitle>
+                  <StatusBadge status={table.status} />
+                </div>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-2 text-sm">
+                <p className="text-muted-foreground flex items-center gap-1.5">
+                  <Users className="size-3.5" /> Seats {table.capacity}
+                  {table.current_customer_count ? ` · ${table.current_customer_count} seated` : ''}
+                </p>
+                {table.location && <p className="text-muted-foreground">{table.location}</p>}
+                <div className="mt-1 flex flex-wrap gap-2">
+                  <TableFormDialog table={table} onSaved={refresh} trigger={<Button variant="outline" size="sm">Edit</Button>} />
+                  {orderByTableId.has(table.id) && mergeCandidatesFor(table.id).length > 0 && (
+                    <MergeTableDialog
+                      table={table}
+                      orderId={orderByTableId.get(table.id)!.id}
+                      candidates={mergeCandidatesFor(table.id)}
+                      onDone={refresh}
+                    />
+                  )}
+                  <ConfirmDialog
+                    trigger={<Button variant="ghost" size="sm">Archive</Button>}
+                    title={`Archive ${table.table_number}?`}
+                    description="Archived tables are hidden from waiters and admin views."
+                    confirmLabel="Archive"
+                    variant="destructive"
+                    onConfirm={() => handleArchive(table.id)}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {tablesQuery.data && tablesQuery.data.length > 0 && view === 'list' && (
+        <Card>
+          <CardContent className="divide-y p-0">
+            {tablesQuery.data.map((table) => (
+              <div key={table.id} className="flex items-center justify-between gap-4 px-4 py-3">
+                <div className="flex items-center gap-4">
+                  <span className="w-20 font-medium">{table.table_number}</span>
+                  <span className="text-muted-foreground w-24 text-sm">Seats {table.capacity}</span>
+                  <span className="text-muted-foreground text-sm">{table.location ?? '—'}</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <StatusBadge status={table.status} />
+                  <TableFormDialog table={table} onSaved={refresh} trigger={<Button variant="outline" size="sm">Edit</Button>} />
+                  {orderByTableId.has(table.id) && mergeCandidatesFor(table.id).length > 0 && (
+                    <MergeTableDialog
+                      table={table}
+                      orderId={orderByTableId.get(table.id)!.id}
+                      candidates={mergeCandidatesFor(table.id)}
+                      onDone={refresh}
+                    />
+                  )}
+                  <ConfirmDialog
+                    trigger={<Button variant="ghost" size="sm">Archive</Button>}
+                    title={`Archive ${table.table_number}?`}
+                    confirmLabel="Archive"
+                    variant="destructive"
+                    onConfirm={() => handleArchive(table.id)}
+                  />
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  )
+}

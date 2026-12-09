@@ -1,0 +1,245 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
+import { EmptyState } from '@/components/common/EmptyState'
+import { useRestaurantId } from '@/hooks/useRestaurantId'
+import { createStaffLogin, listStaff, updateStaff, type Staff } from '@/services/staff'
+
+const ROLES = ['OWNER', 'ADMIN', 'WAITER', 'CHEF'] as const
+const CREATABLE_ROLES = ['ADMIN', 'WAITER', 'CHEF'] as const
+
+function AddStaffDialog({ onSaved }: { onSaved: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [fullName, setFullName] = useState('')
+  const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
+  const [role, setRole] = useState<(typeof CREATABLE_ROLES)[number]>('WAITER')
+  const [submitting, setSubmitting] = useState(false)
+  const [createdCredentials, setCreatedCredentials] = useState<{ email: string; tempPassword: string } | null>(null)
+
+  function reset() {
+    setFullName('')
+    setEmail('')
+    setPhone('')
+    setRole('WAITER')
+    setCreatedCredentials(null)
+  }
+
+  async function handleSubmit() {
+    if (!fullName.trim() || !email.trim()) {
+      toast.error('Name and email are required')
+      return
+    }
+    setSubmitting(true)
+    try {
+      const result = await createStaffLogin({ fullName: fullName.trim(), email: email.trim(), phone: phone.trim() || null, role })
+      setCreatedCredentials({ email: result.email, tempPassword: result.temp_password })
+      toast.success('Staff login created')
+      onSaved()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not create staff login')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (!next) reset()
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button>Add staff</Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add staff</DialogTitle>
+        </DialogHeader>
+        {createdCredentials ? (
+          <div className="flex flex-col gap-3">
+            <p className="text-sm">
+              Login created for <span className="font-medium">{createdCredentials.email}</span>. Share this temporary
+              password — they should change it after signing in.
+            </p>
+            <code className="rounded-md bg-muted px-3 py-2 text-sm">{createdCredentials.tempPassword}</code>
+            <Button onClick={() => setOpen(false)}>Done</Button>
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="new_full_name">Full name</Label>
+                <Input id="new_full_name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="new_email">Email</Label>
+                <Input id="new_email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="new_phone">Phone</Label>
+                <Input id="new_phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label>Role</Label>
+                <Select value={role} onValueChange={(v) => setRole(v as (typeof CREATABLE_ROLES)[number])}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CREATABLE_ROLES.map((r) => (
+                      <SelectItem key={r} value={r}>
+                        {r}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button onClick={handleSubmit} disabled={submitting}>
+                {submitting ? 'Creating…' : 'Create login'}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function StaffEditDialog({ staff, onSaved }: { staff: Staff; onSaved: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [fullName, setFullName] = useState(staff.full_name)
+  const [phone, setPhone] = useState(staff.phone ?? '')
+  const [role, setRole] = useState<Staff['role']>(staff.role)
+  const [isActive, setIsActive] = useState(staff.is_active)
+  const [submitting, setSubmitting] = useState(false)
+
+  async function handleSubmit() {
+    setSubmitting(true)
+    try {
+      await updateStaff(staff.id, { full_name: fullName.trim(), phone: phone.trim() || null, role, is_active: isActive })
+      toast.success('Staff member updated')
+      setOpen(false)
+      onSaved()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not update staff member')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm">
+          Edit
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Edit staff member</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="full_name">Full name</Label>
+            <Input id="full_name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="phone">Phone</Label>
+            <Input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label>Role</Label>
+            <Select value={role} onValueChange={(v) => setRole(v as Staff['role'])}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ROLES.map((r) => (
+                  <SelectItem key={r} value={r}>
+                    {r}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex items-center justify-between">
+            <Label>Active</Label>
+            <Switch checked={isActive} onCheckedChange={setIsActive} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button onClick={handleSubmit} disabled={submitting}>
+            {submitting ? 'Saving…' : 'Save'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function AdminStaffPage() {
+  const restaurantId = useRestaurantId()
+  const queryClient = useQueryClient()
+
+  const staffQuery = useQuery({
+    queryKey: ['staff', restaurantId],
+    queryFn: () => listStaff(restaurantId),
+  })
+
+  function refresh() {
+    void queryClient.invalidateQueries({ queryKey: ['staff', restaurantId] })
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">Staff</h1>
+        <AddStaffDialog onSaved={refresh} />
+      </div>
+
+      {staffQuery.isLoading && (
+        <div className="flex flex-col gap-2">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-16" />
+          ))}
+        </div>
+      )}
+
+      {staffQuery.isError && <EmptyState title="Couldn't load staff" description={(staffQuery.error as Error).message} />}
+
+      {staffQuery.data && staffQuery.data.length > 0 && (
+        <Card>
+          <CardContent className="divide-y p-0">
+            {staffQuery.data.map((staff) => (
+              <div key={staff.id} className="flex items-center justify-between gap-4 px-4 py-3">
+                <div className="flex flex-col">
+                  <span className="font-medium">{staff.full_name}</span>
+                  <span className="text-muted-foreground text-xs">{staff.email} {staff.phone ? `· ${staff.phone}` : ''}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant="secondary">{staff.role}</Badge>
+                  {!staff.is_active && <Badge variant="outline">Inactive</Badge>}
+                  <StaffEditDialog staff={staff} onSaved={refresh} />
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  )
+}

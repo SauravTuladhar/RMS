@@ -15,6 +15,7 @@ export type OrderStatus =
   | 'BILL_REQUESTED'
   | 'COMPLETED'
   | 'CANCELLED'
+  | 'WRITTEN_OFF'
 export type OrderItemStatus = 'NEW' | 'ACCEPTED' | 'PREPARING' | 'READY' | 'SERVED' | 'CANCELLED'
 export type TableStatus = 'AVAILABLE' | 'OCCUPIED' | 'RESERVED' | 'BILL_REQUESTED' | 'CLEANING'
 export type PaymentMethod = 'CASH' | 'CARD' | 'ESEWA' | 'KHALTI' | 'BANK_TRANSFER' | 'OTHER'
@@ -38,7 +39,7 @@ export type NotificationType =
   | 'PAYMENT_RECORDED'
   | 'GENERAL'
 
-export interface OrderItemAddonSnapshot {
+export type OrderItemAddonSnapshot = {
   name: string
   price: number
 }
@@ -48,7 +49,7 @@ export interface OrderItemAddonSnapshot {
 // generically, below) so a column added to Insert never has to be repeated.
 // ---------------------------------------------------------------------------
 
-interface RestaurantRow {
+type RestaurantRow = {
   id: string
   name: string
   legal_name: string | null
@@ -60,7 +61,7 @@ interface RestaurantRow {
   created_at: string
   updated_at: string
 }
-interface RestaurantInsert {
+type RestaurantInsert = {
   id?: string
   name: string
   legal_name?: string | null
@@ -73,7 +74,7 @@ interface RestaurantInsert {
   updated_at?: string
 }
 
-interface ProfileRow {
+type ProfileRow = {
   id: string
   restaurant_id: string | null
   full_name: string
@@ -85,7 +86,7 @@ interface ProfileRow {
   created_at: string
   updated_at: string
 }
-interface ProfileInsert {
+type ProfileInsert = {
   id: string
   restaurant_id?: string | null
   full_name: string
@@ -98,7 +99,7 @@ interface ProfileInsert {
   updated_at?: string
 }
 
-interface RestaurantSettingsRow {
+type RestaurantSettingsRow = {
   id: string
   restaurant_id: string
   currency_code: string
@@ -111,7 +112,7 @@ interface RestaurantSettingsRow {
   created_at: string
   updated_at: string
 }
-interface RestaurantSettingsInsert {
+type RestaurantSettingsInsert = {
   id?: string
   restaurant_id: string
   currency_code?: string
@@ -125,7 +126,7 @@ interface RestaurantSettingsInsert {
   updated_at?: string
 }
 
-interface RestaurantTableRow {
+type RestaurantTableRow = {
   id: string
   restaurant_id: string
   table_number: string
@@ -137,7 +138,7 @@ interface RestaurantTableRow {
   created_at: string
   updated_at: string
 }
-interface RestaurantTableInsert {
+type RestaurantTableInsert = {
   id?: string
   restaurant_id: string
   table_number: string
@@ -150,7 +151,7 @@ interface RestaurantTableInsert {
   updated_at?: string
 }
 
-interface MenuCategoryRow {
+type MenuCategoryRow = {
   id: string
   restaurant_id: string
   name: string
@@ -159,7 +160,7 @@ interface MenuCategoryRow {
   created_at: string
   updated_at: string
 }
-interface MenuCategoryInsert {
+type MenuCategoryInsert = {
   id?: string
   restaurant_id: string
   name: string
@@ -169,7 +170,7 @@ interface MenuCategoryInsert {
   updated_at?: string
 }
 
-interface MenuItemRow {
+type MenuItemRow = {
   id: string
   restaurant_id: string
   category_id: string
@@ -184,7 +185,7 @@ interface MenuItemRow {
   created_at: string
   updated_at: string
 }
-interface MenuItemInsert {
+type MenuItemInsert = {
   id?: string
   restaurant_id: string
   category_id: string
@@ -200,7 +201,7 @@ interface MenuItemInsert {
   updated_at?: string
 }
 
-interface MenuItemVariantRow {
+type MenuItemVariantRow = {
   id: string
   menu_item_id: string
   name: string
@@ -211,7 +212,7 @@ interface MenuItemVariantRow {
   created_at: string
   updated_at: string
 }
-interface MenuItemVariantInsert {
+type MenuItemVariantInsert = {
   id?: string
   menu_item_id: string
   name: string
@@ -223,7 +224,7 @@ interface MenuItemVariantInsert {
   updated_at?: string
 }
 
-interface MenuItemAddonRow {
+type MenuItemAddonRow = {
   id: string
   menu_item_id: string
   name: string
@@ -233,7 +234,7 @@ interface MenuItemAddonRow {
   created_at: string
   updated_at: string
 }
-interface MenuItemAddonInsert {
+type MenuItemAddonInsert = {
   id?: string
   menu_item_id: string
   name: string
@@ -244,7 +245,7 @@ interface MenuItemAddonInsert {
   updated_at?: string
 }
 
-interface OrderRow {
+type OrderRow = {
   id: string
   restaurant_id: string
   order_number: string
@@ -264,10 +265,17 @@ interface OrderRow {
   cancellation_reason: string | null
   create_idempotency_key: string | null
   closed_at: string | null
+  held_until: string | null
+  held_note: string | null
+  held_at: string | null
+  held_table_id: string | null
+  write_off_reason: string | null
+  write_off_at: string | null
+  write_off_by: string | null
   created_at: string
   updated_at: string
 }
-interface OrderInsert {
+type OrderInsert = {
   id?: string
   restaurant_id: string
   order_number: string
@@ -287,11 +295,18 @@ interface OrderInsert {
   cancellation_reason?: string | null
   create_idempotency_key?: string | null
   closed_at?: string | null
+  held_until?: string | null
+  held_note?: string | null
+  held_at?: string | null
+  held_table_id?: string | null
+  write_off_reason?: string | null
+  write_off_at?: string | null
+  write_off_by?: string | null
   created_at?: string
   updated_at?: string
 }
 
-interface OrderBatchRow {
+type OrderBatchRow = {
   id: string
   restaurant_id: string
   order_id: string
@@ -302,7 +317,7 @@ interface OrderBatchRow {
   created_at: string
   updated_at: string
 }
-interface OrderBatchInsert {
+type OrderBatchInsert = {
   id?: string
   restaurant_id?: string
   order_id: string
@@ -314,7 +329,7 @@ interface OrderBatchInsert {
   updated_at?: string
 }
 
-interface OrderItemRow {
+type OrderItemRow = {
   id: string
   restaurant_id: string
   order_id: string
@@ -331,7 +346,7 @@ interface OrderItemRow {
   created_at: string
   updated_at: string
 }
-interface OrderItemInsert {
+type OrderItemInsert = {
   id?: string
   restaurant_id?: string
   order_id: string
@@ -349,7 +364,7 @@ interface OrderItemInsert {
   updated_at?: string
 }
 
-interface OrderItemStatusHistoryRow {
+type OrderItemStatusHistoryRow = {
   id: string
   restaurant_id: string
   order_item_id: string
@@ -358,7 +373,7 @@ interface OrderItemStatusHistoryRow {
   changed_by: string | null
   changed_at: string
 }
-interface OrderItemStatusHistoryInsert {
+type OrderItemStatusHistoryInsert = {
   id?: string
   restaurant_id: string
   order_item_id: string
@@ -368,7 +383,7 @@ interface OrderItemStatusHistoryInsert {
   changed_at?: string
 }
 
-interface OrderStatusHistoryRow {
+type OrderStatusHistoryRow = {
   id: string
   restaurant_id: string
   order_id: string
@@ -378,7 +393,7 @@ interface OrderStatusHistoryRow {
   reason: string | null
   changed_at: string
 }
-interface OrderStatusHistoryInsert {
+type OrderStatusHistoryInsert = {
   id?: string
   restaurant_id: string
   order_id: string
@@ -389,7 +404,7 @@ interface OrderStatusHistoryInsert {
   changed_at?: string
 }
 
-interface DiscountRow {
+type DiscountRow = {
   id: string
   restaurant_id: string
   name: string
@@ -400,7 +415,7 @@ interface DiscountRow {
   created_at: string
   updated_at: string
 }
-interface DiscountInsert {
+type DiscountInsert = {
   id?: string
   restaurant_id: string
   name: string
@@ -412,7 +427,7 @@ interface DiscountInsert {
   updated_at?: string
 }
 
-interface InvoiceRow {
+type InvoiceRow = {
   id: string
   restaurant_id: string
   order_id: string
@@ -432,7 +447,7 @@ interface InvoiceRow {
   created_at: string
   updated_at: string
 }
-interface InvoiceInsert {
+type InvoiceInsert = {
   id?: string
   restaurant_id: string
   order_id: string
@@ -453,7 +468,7 @@ interface InvoiceInsert {
   updated_at?: string
 }
 
-interface InvoiceItemRow {
+type InvoiceItemRow = {
   id: string
   restaurant_id: string
   invoice_id: string
@@ -466,7 +481,7 @@ interface InvoiceItemRow {
   line_total: number
   created_at: string
 }
-interface InvoiceItemInsert {
+type InvoiceItemInsert = {
   id?: string
   restaurant_id?: string
   invoice_id: string
@@ -480,7 +495,7 @@ interface InvoiceItemInsert {
   created_at?: string
 }
 
-interface PaymentRow {
+type PaymentRow = {
   id: string
   restaurant_id: string
   invoice_id: string
@@ -494,7 +509,7 @@ interface PaymentRow {
   created_at: string
   updated_at: string
 }
-interface PaymentInsert {
+type PaymentInsert = {
   id?: string
   restaurant_id: string
   invoice_id: string
@@ -509,7 +524,7 @@ interface PaymentInsert {
   updated_at?: string
 }
 
-interface PaymentRefundRow {
+type PaymentRefundRow = {
   id: string
   restaurant_id: string
   payment_id: string
@@ -519,7 +534,7 @@ interface PaymentRefundRow {
   refunded_at: string
   created_at: string
 }
-interface PaymentRefundInsert {
+type PaymentRefundInsert = {
   id?: string
   restaurant_id?: string
   payment_id: string
@@ -530,7 +545,7 @@ interface PaymentRefundInsert {
   created_at?: string
 }
 
-interface NotificationRow {
+type NotificationRow = {
   id: string
   restaurant_id: string
   recipient_id: string | null
@@ -543,7 +558,7 @@ interface NotificationRow {
   is_read: boolean
   created_at: string
 }
-interface NotificationInsert {
+type NotificationInsert = {
   id?: string
   restaurant_id: string
   recipient_id?: string | null
@@ -557,7 +572,7 @@ interface NotificationInsert {
   created_at?: string
 }
 
-interface InventoryIngredientRow {
+type InventoryIngredientRow = {
   id: string
   restaurant_id: string
   name: string
@@ -568,7 +583,7 @@ interface InventoryIngredientRow {
   created_at: string
   updated_at: string
 }
-interface InventoryIngredientInsert {
+type InventoryIngredientInsert = {
   id?: string
   restaurant_id: string
   name: string
@@ -580,7 +595,7 @@ interface InventoryIngredientInsert {
   updated_at?: string
 }
 
-interface RecipeRow {
+type RecipeRow = {
   id: string
   menu_item_id: string
   ingredient_id: string
@@ -588,7 +603,7 @@ interface RecipeRow {
   created_at: string
   updated_at: string
 }
-interface RecipeInsert {
+type RecipeInsert = {
   id?: string
   menu_item_id: string
   ingredient_id: string
@@ -597,7 +612,7 @@ interface RecipeInsert {
   updated_at?: string
 }
 
-interface SupplierRow {
+type SupplierRow = {
   id: string
   restaurant_id: string
   name: string
@@ -609,7 +624,7 @@ interface SupplierRow {
   created_at: string
   updated_at: string
 }
-interface SupplierInsert {
+type SupplierInsert = {
   id?: string
   restaurant_id: string
   name: string
@@ -622,7 +637,7 @@ interface SupplierInsert {
   updated_at?: string
 }
 
-interface PurchaseRow {
+type PurchaseRow = {
   id: string
   restaurant_id: string
   supplier_id: string | null
@@ -636,7 +651,7 @@ interface PurchaseRow {
   created_at: string
   updated_at: string
 }
-interface PurchaseInsert {
+type PurchaseInsert = {
   id?: string
   restaurant_id: string
   supplier_id?: string | null
@@ -651,7 +666,7 @@ interface PurchaseInsert {
   updated_at?: string
 }
 
-interface InventoryTransactionRow {
+type InventoryTransactionRow = {
   id: string
   restaurant_id: string
   ingredient_id: string
@@ -664,7 +679,7 @@ interface InventoryTransactionRow {
   created_by: string | null
   created_at: string
 }
-interface InventoryTransactionInsert {
+type InventoryTransactionInsert = {
   id?: string
   restaurant_id: string
   ingredient_id: string
@@ -678,7 +693,7 @@ interface InventoryTransactionInsert {
   created_at?: string
 }
 
-interface ExpenseRow {
+type ExpenseRow = {
   id: string
   restaurant_id: string
   title: string
@@ -692,7 +707,7 @@ interface ExpenseRow {
   created_at: string
   updated_at: string
 }
-interface ExpenseInsert {
+type ExpenseInsert = {
   id?: string
   restaurant_id: string
   title: string
@@ -707,7 +722,7 @@ interface ExpenseInsert {
   updated_at?: string
 }
 
-interface AuditLogRow {
+type AuditLogRow = {
   id: string
   restaurant_id: string | null
   actor_id: string | null
@@ -717,7 +732,7 @@ interface AuditLogRow {
   metadata: Json
   created_at: string
 }
-interface AuditLogInsert {
+type AuditLogInsert = {
   id?: string
   restaurant_id?: string | null
   actor_id?: string | null
@@ -735,7 +750,12 @@ type Table<Row, Insert> = {
   Relationships: []
 }
 
-export interface Database {
+export type Database = {
+  // Lets createClient<Database>(...) infer PostgrestVersion automatically, instead of
+  // needing createClient<Database, { PostgrestVersion: '17.1' }>(...).
+  __InternalSupabase: {
+    PostgrestVersion: '17.1'
+  }
   public: {
     Tables: {
       restaurants: Table<RestaurantRow, RestaurantInsert>
@@ -811,6 +831,37 @@ export interface Database {
       close_table: { Args: { p_table_id: string }; Returns: undefined }
       process_refund: {
         Args: { p_payment_id: string; p_amount: number; p_reason: string }
+        Returns: string
+      }
+      hold_order_and_release_table: {
+        Args: { p_order_id: string; p_minutes?: number; p_note?: string | null }
+        Returns: undefined
+      }
+      resume_held_order: {
+        Args: { p_order_id: string; p_table_id: string; p_customer_count?: number | null }
+        Returns: undefined
+      }
+      force_close_order: {
+        Args: { p_order_id: string; p_reason: string }
+        Returns: undefined
+      }
+      merge_tables: {
+        Args: { p_primary_order_id: string; p_secondary_order_id: string }
+        Returns: undefined
+      }
+      transfer_order_table: {
+        Args: { p_order_id: string; p_to_table_id: string; p_customer_count?: number | null }
+        Returns: undefined
+      }
+      record_purchase: {
+        Args: {
+          p_ingredient_id: string
+          p_supplier_id: string | null
+          p_quantity: number
+          p_unit_cost: number
+          p_purchase_date: string
+          p_invoice_reference?: string | null
+        }
         Returns: string
       }
     }

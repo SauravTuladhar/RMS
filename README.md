@@ -6,8 +6,8 @@ dashboards — built on React, TypeScript, Vite, Tailwind CSS, shadcn/ui, and Su
 
 ## Status
 
-This repository is being built in phases (see `req.txt` for the full specification).
-Completed so far:
+This repository is being built in phases (see `InitialPrompt.txt` for the full
+specification). Completed so far:
 
 - **Phase 1 — Project scaffold**: Vite + React + TypeScript + Tailwind CSS + shadcn/ui,
   the folder structure, and the Supabase client wrapper.
@@ -16,10 +16,19 @@ Completed so far:
   inventory) — see [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md),
   [DATABASE_RELATIONSHIPS.md](./DATABASE_RELATIONSHIPS.md),
   [RLS_POLICIES.md](./RLS_POLICIES.md), and [DATABASE_SETUP.md](./DATABASE_SETUP.md).
+- **Phase 3 — Frontend**: authentication (login/signup/forgot/reset/complete-setup),
+  role-based routing and guards, and the three dashboards —
+  - **Admin/Owner**: dashboard, orders, billing, tables, menu, categories, staff,
+    reports, inventory, expenses, settings.
+  - **Waiter**: dashboard, tables, menu browsing + cart, order placement,
+    notifications.
+  - **Chef/Kitchen**: dashboard, live order queue, completed orders, notifications.
 
-Not yet built: authentication UI, role-based routing, the three dashboards, billing
-UI, reports, and automated tests. These are implemented phase by phase, with the
-database-first phase reviewed before any frontend work begins.
+  Each dashboard is backed by a `services/` data-access layer that wraps the
+  Supabase RPCs and tables, with realtime updates via `useRealtimeTable`.
+
+Not yet built: automated tests (`tests/unit`, `tests/integration`, `tests/e2e` exist
+but are empty) and a production deployment pipeline.
 
 ## Tech stack
 
@@ -32,7 +41,8 @@ database-first phase reviewed before any frontend work begins.
 | Routing | React Router |
 | Charts | Recharts |
 | Notifications | Sonner |
-| Backend | Supabase (Postgres, Auth, Realtime, Storage) |
+| Exports | xlsx (Excel), CSV |
+| Backend | Supabase (Postgres, Auth, Realtime, Storage, Edge Functions) |
 
 ## Getting started
 
@@ -44,29 +54,40 @@ npm run dev
 ```
 
 See [DATABASE_SETUP.md](./DATABASE_SETUP.md) to stand up the database schema on a
-Supabase project before running the app against real data.
+Supabase project before running the app against real data, and
+[SETUP_GUIDE.md](./SETUP_GUIDE.md) for the full local setup including auth and the
+three role-based dashboards.
+
+Other scripts: `npm run build` (typecheck + production build), `npm run lint`
+(oxlint), `npm run preview` (serve the production build locally).
 
 ## Project structure
 
 ```
 src/
-  components/   common, layout, ui (shadcn), forms, tables, orders, billing
-  features/     auth, admin, waiter, chef, menu, orders, billing, inventory, reports, notifications
-  hooks/        shared React hooks
+  components/
+    common/     shared widgets (ConfirmDialog, EmptyState, StatusBadge, NotificationsList, DateRangeFilter)
+    layout/     DashboardShell (role-aware shell used by every dashboard)
+    ui/         shadcn/ui primitives
+  features/
+    auth/       login, signup, forgot/reset password, complete-setup, AuthProvider/useAuth
+    admin/      Owner/Admin dashboard pages (orders, billing, tables, menu, staff, reports, inventory, expenses, settings)
+    waiter/     Waiter dashboard pages, menu browser, order cart
+    chef/       Chef/Kitchen dashboard pages (live queue, completed orders)
+  hooks/        useRestaurantId, useRealtimeTable, useDateRangeFilter
   integrations/supabase/   Supabase client + generated/hand-written types
-  lib/          generic helpers (cn, etc.)
-  services/     data-access layer (wraps Supabase calls used by features)
-  types/        shared TypeScript types
-  routes/       route definitions + role-based guards
-  pages/        top-level route components
+  lib/          generic helpers (cn, currency, dateRanges, csv, excel, queryClient)
+  services/     data-access layer wrapping Supabase tables/RPCs (orders, billing, menu, tables, inventory, expenses, staff, reports, notifications, settings, audit)
+  routes/       route definitions, role-based guards, nav items, role-home redirects
+  pages/        top-level route components (NotFoundPage)
 
 supabase/
-  migrations/   version-controlled SQL, applied in order
-  functions/    Edge Functions (service-role operations: staff creation, etc.)
+  migrations/   version-controlled SQL, applied in order (0001–0010)
+  functions/    Edge Functions (service-role operations, e.g. create-staff)
   seed.sql      development seed data
 
 tests/
-  unit/ integration/ e2e/
+  unit/ integration/ e2e/   (scaffolded, not yet populated)
 ```
 
 ## Documentation
@@ -77,5 +98,8 @@ tests/
 - [RLS_POLICIES.md](./RLS_POLICIES.md) — who can read/write what, and why.
 - [DATABASE_SETUP.md](./DATABASE_SETUP.md) — creating a Supabase project, applying
   migrations, seeding data, creating the first Owner.
-- `SETUP_GUIDE.md`, `TESTING_GUIDE.md`, `API_DOCUMENTATION.md` — stubbed; filled in
-  once auth and the first API surface exist.
+- [SETUP_GUIDE.md](./SETUP_GUIDE.md) — full local setup: environment variables, auth,
+  and running the Admin/Waiter/Chef dashboards.
+- [API_DOCUMENTATION.md](./API_DOCUMENTATION.md) — the Supabase RPC surface and the
+  `services/` layer that wraps it.
+- [TESTING_GUIDE.md](./TESTING_GUIDE.md) — test layout and what's covered so far.

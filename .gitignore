@@ -17,6 +17,12 @@ dist-ssr
 .env.*
 !.env.example
 
+# Supabase CLI local cache
+supabase/.temp
+
+# Generated/exported docs (e.g. Word export of the Markdown docs) -- not version-controlled
+documentation.docx
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
