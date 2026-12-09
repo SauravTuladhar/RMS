@@ -211,7 +211,8 @@ function MergeTableDialog({
 function TableQrDialog({ table, onChanged }: { table: RestaurantTable; onChanged: () => void }) {
   const [open, setOpen] = useState(false)
   const [regenerating, setRegenerating] = useState(false)
-  const orderUrl = `${window.location.origin}/order/${table.id}/${table.qr_token}`
+  const hasQrToken = Boolean(table.qr_token)
+  const orderUrl = hasQrToken ? `${window.location.origin}/order/${table.id}/${table.qr_token}` : null
 
   async function handleRegenerate() {
     setRegenerating(true)
@@ -236,14 +237,22 @@ function TableQrDialog({ table, onChanged }: { table: RestaurantTable; onChanged
           <DialogTitle>{table.table_number} — self-order QR code</DialogTitle>
         </DialogHeader>
         <div className="flex flex-col items-center gap-3">
-          <div className="rounded-lg border bg-white p-4">
-            <QRCodeSVG value={orderUrl} size={200} />
-          </div>
-          <Input readOnly value={orderUrl} onFocus={(e) => e.currentTarget.select()} />
-          <p className="text-muted-foreground text-center text-sm">
-            Customers scan this to browse the menu and send an order request for approval. Print it and place it on
-            the table.
-          </p>
+          {orderUrl ? (
+            <>
+              <div className="rounded-lg border bg-white p-4">
+                <QRCodeSVG value={orderUrl} size={200} />
+              </div>
+              <Input readOnly value={orderUrl} onFocus={(e) => e.currentTarget.select()} />
+              <p className="text-muted-foreground text-center text-sm">
+                Customers scan this to browse the menu and send an order request for approval. Print it and place it
+                on the table.
+              </p>
+            </>
+          ) : (
+            <p className="text-muted-foreground text-center text-sm">
+              This table doesn't have a QR code yet. Regenerate one below before printing.
+            </p>
+          )}
         </div>
         <DialogFooter>
           <ConfirmDialog

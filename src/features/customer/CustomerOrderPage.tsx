@@ -68,6 +68,10 @@ function OrderStatusView({
   )
 }
 
+function isMissingParam(value: string | undefined): boolean {
+  return !value || value === 'undefined' || value === 'null'
+}
+
 export function CustomerOrderPage() {
   const { tableId, qrToken } = useParams<{ tableId: string; qrToken: string }>()
   const cart = useOrderCart()
@@ -77,10 +81,12 @@ export function CustomerOrderPage() {
   const [submitting, setSubmitting] = useState(false)
   const [submittedRequest, setSubmittedRequest] = useState<{ requestId: string; requestToken: string } | null>(null)
 
+  const paramsValid = !isMissingParam(tableId) && !isMissingParam(qrToken)
+
   const tableQuery = useQuery({
     queryKey: ['resolveTableByQr', tableId, qrToken],
     queryFn: () => resolveTableByQr(tableId!, qrToken!),
-    enabled: !!tableId && !!qrToken,
+    enabled: paramsValid,
     retry: false,
   })
 
@@ -104,7 +110,7 @@ export function CustomerOrderPage() {
     }
   }
 
-  if (!tableId || !qrToken || tableQuery.isError) {
+  if (!paramsValid || tableQuery.isError) {
     return (
       <div className="flex min-h-screen items-center justify-center p-6">
         <EmptyState
@@ -140,13 +146,13 @@ export function CustomerOrderPage() {
   const table = tableQuery.data!
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-4 p-4 pb-24">
+    <div className="mx-auto flex max-w-2xl flex-col gap-4 p-4 pb-28">
       <div className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold">{table.restaurant_name}</h1>
         <p className="text-muted-foreground text-sm">Table {table.table_number} · Order from your phone</p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="customer_name">Your name (optional)</Label>
           <Input id="customer_name" value={customerName} onChange={(e) => setCustomerName(e.target.value)} />
@@ -165,7 +171,7 @@ export function CustomerOrderPage() {
 
       <MenuBrowser restaurantId={table.restaurant_id} mode="order" onAddToCart={cart.addLine} />
 
-      <div className="fixed inset-x-0 bottom-0 flex justify-center p-4">
+      <div className="fixed inset-x-0 bottom-0 flex justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <CartDrawer
           cart={cart}
           open={cartOpen}

@@ -1,3 +1,4 @@
+import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '@/integrations/supabase/client'
 import type { Database } from '@/integrations/supabase/types'
 
@@ -32,7 +33,13 @@ export async function createStaffLogin(input: {
     'create-staff',
     { body: { full_name: input.fullName, email: input.email, phone: input.phone, role: input.role } },
   )
-  if (error) throw error
+  if (error) {
+    if (error instanceof FunctionsHttpError) {
+      const body = await error.context.json().catch(() => null)
+      throw new Error(body?.error ?? error.message)
+    }
+    throw error
+  }
   if (!data) throw new Error('No response from create-staff')
   return data
 }
