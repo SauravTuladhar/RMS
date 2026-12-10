@@ -13,7 +13,7 @@
 -- (src/services/menu.ts) unchanged instead of a parallel read path.
 
 alter table public.restaurant_tables
-  add column qr_token text not null unique default encode(gen_random_bytes(16), 'hex');
+  add column qr_token text not null unique default encode(extensions.gen_random_bytes(16), 'hex');
 
 alter type public.notification_type add value if not exists 'CUSTOMER_ORDER_REQUEST';
 
@@ -31,7 +31,7 @@ create table public.customer_order_requests (
   order_id uuid references public.orders (id) on delete set null,
   reviewed_by uuid references public.profiles (id) on delete set null,
   reviewed_at timestamptz,
-  request_token text not null unique default encode(gen_random_bytes(16), 'hex'),
+  request_token text not null unique default encode(extensions.gen_random_bytes(16), 'hex'),
   created_at timestamptz not null default now()
 );
 
@@ -314,7 +314,7 @@ begin
     raise exception 'Not authorized';
   end if;
 
-  v_new_token := encode(gen_random_bytes(16), 'hex');
+  v_new_token := encode(extensions.gen_random_bytes(16), 'hex');
   update public.restaurant_tables set qr_token = v_new_token where id = p_table_id;
   return v_new_token;
 end;

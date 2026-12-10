@@ -597,10 +597,10 @@ $$;
 -- ---------------------------------------------------------------------------
 
 update public.restaurant_tables
-set qr_token = encode(gen_random_bytes(16), 'hex')
+set qr_token = encode(extensions.gen_random_bytes(16), 'hex')
 where qr_token is null;
 
-alter table public.restaurant_tables alter column qr_token set default encode(gen_random_bytes(16), 'hex');
+alter table public.restaurant_tables alter column qr_token set default encode(extensions.gen_random_bytes(16), 'hex');
 alter table public.restaurant_tables alter column qr_token set not null;
 
 drop index if exists public.idx_restaurant_tables_qr_token;
@@ -635,7 +635,7 @@ create table if not exists public.customer_order_requests (
   order_id uuid references public.orders (id) on delete set null,
   reviewed_by uuid references public.profiles (id) on delete set null,
   reviewed_at timestamptz,
-  request_token text not null unique default encode(gen_random_bytes(16), 'hex'),
+  request_token text not null unique default encode(extensions.gen_random_bytes(16), 'hex'),
   created_at timestamptz not null default now()
 );
 
@@ -890,7 +890,7 @@ begin
     raise exception 'Not authorized';
   end if;
 
-  v_new_token := encode(gen_random_bytes(16), 'hex');
+  v_new_token := encode(extensions.gen_random_bytes(16), 'hex');
   update public.restaurant_tables set qr_token = v_new_token where id = p_table_id;
   return v_new_token;
 end;
