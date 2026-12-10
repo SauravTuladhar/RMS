@@ -20,6 +20,11 @@ dist-ssr
 # Supabase CLI local cache
 supabase/.temp
 
+# Playwright test output -- screenshots, traces, HTML report
+test-results/
+playwright-report/
+blob-report/
+
 # Generated/exported docs (e.g. Word export of the Markdown docs) -- not version-controlled
 documentation.docx
 
