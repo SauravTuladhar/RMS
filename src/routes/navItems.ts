@@ -26,7 +26,10 @@ export const FRONTDESK_NAV: NavItem[] = [
   { label: 'Dashboard', to: '/frontdesk/dashboard' },
   { label: 'Tables', to: '/frontdesk/tables' },
   { label: 'Orders', to: '/frontdesk/orders' },
+  { label: 'Billing', to: '/frontdesk/billing' },
   { label: 'Menu', to: '/frontdesk/menu' },
+  { label: 'Inventory', to: '/frontdesk/inventory' },
+  { label: 'Expenses', to: '/frontdesk/expenses' },
   { label: 'Notifications', to: '/frontdesk/notifications' },
 ]
 

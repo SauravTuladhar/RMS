@@ -121,7 +121,10 @@ function App() {
           <Route path="/frontdesk/dashboard" element={<WaiterDashboardPage />} />
           <Route path="/frontdesk/tables" element={<WaiterTablesPage />} />
           <Route path="/frontdesk/orders" element={<WaiterOrdersPage />} />
+          <Route path="/frontdesk/billing" element={<AdminBillingPage />} />
           <Route path="/frontdesk/menu" element={<WaiterMenuPage />} />
+          <Route path="/frontdesk/inventory" element={<AdminInventoryPage />} />
+          <Route path="/frontdesk/expenses" element={<AdminExpensesPage />} />
           <Route
             path="/frontdesk/notifications"
             element={
