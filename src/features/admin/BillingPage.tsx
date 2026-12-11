@@ -17,6 +17,8 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { formatNPR } from '@/lib/currency'
+import { getErrorMessage } from '@/lib/errorMessage'
+import { logClientError } from '@/lib/logClientError'
 import { applyDiscount } from '@/services/orders'
 import {
   createDiscount,
@@ -63,7 +65,8 @@ function ToInvoiceTab() {
       toast.success(discountId ? 'Discount applied' : 'Discount removed')
       refresh()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not apply discount')
+      logClientError('BillingPage.handleApplyDiscount', error)
+      toast.error(getErrorMessage(error, 'Could not apply discount'))
     }
   }
 
@@ -73,7 +76,8 @@ function ToInvoiceTab() {
       toast.success('Invoice generated')
       refresh()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not generate invoice')
+      logClientError('BillingPage.handleGenerateInvoice', error)
+      toast.error(getErrorMessage(error, 'Could not generate invoice'))
     }
   }
 
@@ -150,7 +154,8 @@ function RefundDialog({ payment, onDone }: { payment: Payment; onDone: () => voi
       setOpen(false)
       onDone()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not process refund')
+      logClientError('BillingPage.handleSubmit', error)
+      toast.error(getErrorMessage(error, 'Could not process refund'))
     } finally {
       setSubmitting(false)
     }
@@ -239,7 +244,8 @@ function InvoiceDetailDialog({ invoiceId, trigger }: { invoiceId: string; trigge
       setNotes('')
       refresh()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not record payment')
+      logClientError('BillingPage.handleRecordPayment', error)
+      toast.error(getErrorMessage(error, 'Could not record payment'))
     } finally {
       setSubmitting(false)
     }
@@ -425,7 +431,8 @@ function DiscountFormDialog({ discount, trigger, onSaved }: { discount?: Discoun
       setOpen(false)
       onSaved()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Something went wrong')
+      logClientError('BillingPage.handleSubmit', error)
+      toast.error(getErrorMessage(error, 'Something went wrong'))
     } finally {
       setSubmitting(false)
     }

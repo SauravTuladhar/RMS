@@ -16,6 +16,8 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { EmptyState } from '@/components/common/EmptyState'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { formatNPR } from '@/lib/currency'
+import { getErrorMessage } from '@/lib/errorMessage'
+import { logClientError } from '@/lib/logClientError'
 import {
   createIngredient,
   createSupplier,
@@ -66,7 +68,8 @@ function IngredientFormDialog({ ingredient, trigger, onSaved }: { ingredient?: I
       setOpen(false)
       onSaved()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Something went wrong')
+      logClientError('InventoryPage.handleSubmit', error)
+      toast.error(getErrorMessage(error, 'Something went wrong'))
     } finally {
       setSubmitting(false)
     }
@@ -193,7 +196,8 @@ function SupplierFormDialog({ supplier, trigger, onSaved }: { supplier?: Supplie
       setOpen(false)
       onSaved()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Something went wrong')
+      logClientError('InventoryPage.handleSubmit', error)
+      toast.error(getErrorMessage(error, 'Something went wrong'))
     } finally {
       setSubmitting(false)
     }
@@ -311,7 +315,8 @@ function RecordPurchaseDialog({ ingredients, suppliers, onSaved }: { ingredients
       setInvoiceReference('')
       onSaved()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not record purchase')
+      logClientError('InventoryPage.handleSubmit', error)
+      toast.error(getErrorMessage(error, 'Could not record purchase'))
     } finally {
       setSubmitting(false)
     }
@@ -481,7 +486,8 @@ function RecipesTab() {
       setNewQuantity('')
       refresh()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not save recipe item')
+      logClientError('InventoryPage.handleAdd', error)
+      toast.error(getErrorMessage(error, 'Could not save recipe item'))
     }
   }
 

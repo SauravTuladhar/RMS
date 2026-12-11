@@ -17,6 +17,8 @@ import { StatusBadge } from '@/components/common/StatusBadge'
 import { useDateRangeFilter } from '@/hooks/useDateRangeFilter'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { formatNPR } from '@/lib/currency'
+import { getErrorMessage } from '@/lib/errorMessage'
+import { logClientError } from '@/lib/logClientError'
 import {
   cancelOrder,
   getOrderWithItems,
@@ -59,7 +61,8 @@ function ForceCloseOrderDialog({ orderId, onDone }: { orderId: string; onDone: (
       setOpen(false)
       onDone()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not force-close order')
+      logClientError('OrdersPage.handleSubmit', error)
+      toast.error(getErrorMessage(error, 'Could not force-close order'))
     } finally {
       setSubmitting(false)
     }
@@ -117,7 +120,8 @@ function ResumeHeldOrderDialog({
       setOpen(false)
       onDone()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not resume order')
+      logClientError('OrdersPage.handleSubmit', error)
+      toast.error(getErrorMessage(error, 'Could not resume order'))
     } finally {
       setSubmitting(false)
     }
@@ -174,7 +178,8 @@ function CancelOrderDialog({ orderId, onCancelled }: { orderId: string; onCancel
       setOpen(false)
       onCancelled()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not cancel order')
+      logClientError('OrdersPage.handleSubmit', error)
+      toast.error(getErrorMessage(error, 'Could not cancel order'))
     } finally {
       setSubmitting(false)
     }

@@ -17,6 +17,8 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { EmptyState } from '@/components/common/EmptyState'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
+import { getErrorMessage } from '@/lib/errorMessage'
+import { logClientError } from '@/lib/logClientError'
 import { listActiveOrdersForTables, type Order } from '@/services/orders'
 import {
   archiveTable,
@@ -79,7 +81,8 @@ function TableFormDialog({
       setOpen(false)
       onSaved()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Something went wrong')
+      logClientError('TablesPage.onSubmit', error)
+      toast.error(getErrorMessage(error, 'Something went wrong'))
     }
   }
 
@@ -164,7 +167,8 @@ function MergeTableDialog({
       setOpen(false)
       onDone()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not merge tables')
+      logClientError('TablesPage.handleSubmit', error)
+      toast.error(getErrorMessage(error, 'Could not merge tables'))
     } finally {
       setSubmitting(false)
     }
@@ -221,7 +225,8 @@ function TableQrDialog({ table, onChanged }: { table: RestaurantTable; onChanged
       toast.success('QR code regenerated — the old code no longer works')
       onChanged()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not regenerate QR code')
+      logClientError('TablesPage.handleRegenerate', error)
+      toast.error(getErrorMessage(error, 'Could not regenerate QR code'))
     } finally {
       setRegenerating(false)
     }
@@ -309,7 +314,8 @@ export function AdminTablesPage() {
       toast.success('Table archived')
       refresh()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not archive table')
+      logClientError('TablesPage.handleArchive', error)
+      toast.error(getErrorMessage(error, 'Could not archive table'))
     }
   }
 
@@ -319,7 +325,8 @@ export function AdminTablesPage() {
       toast.success(`${table.table_number} cleared`)
       refresh()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not clear table')
+      logClientError('TablesPage.handleClearTable', error)
+      toast.error(getErrorMessage(error, 'Could not clear table'))
     }
   }
 

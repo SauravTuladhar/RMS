@@ -14,6 +14,8 @@ import { useAuth } from '@/features/auth/useAuth'
 import { useRealtimeTable } from '@/hooks/useRealtimeTable'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { formatNPR } from '@/lib/currency'
+import { getErrorMessage } from '@/lib/errorMessage'
+import { logClientError } from '@/lib/logClientError'
 import { listActiveOrdersForWaiter, listHeldOrders, requestBill, updateOrderItemStatus } from '@/services/orders'
 import { listTables, resumeHeldOrder, type RestaurantTable } from '@/services/tables'
 
@@ -42,7 +44,8 @@ function ResumeHeldOrderDialog({
       setOpen(false)
       onDone()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not resume order')
+      logClientError('WaiterOrdersPage.handleSubmit', error)
+      toast.error(getErrorMessage(error, 'Could not resume order'))
     } finally {
       setSubmitting(false)
     }
@@ -115,7 +118,8 @@ export function WaiterOrdersPage() {
       await updateOrderItemStatus(itemId, 'SERVED')
       refresh()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not update item')
+      logClientError('WaiterOrdersPage.handleMarkServed', error)
+      toast.error(getErrorMessage(error, 'Could not update item'))
     }
   }
 
@@ -125,7 +129,8 @@ export function WaiterOrdersPage() {
       toast.success('Bill requested')
       refresh()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not request bill')
+      logClientError('WaiterOrdersPage.handleRequestBill', error)
+      toast.error(getErrorMessage(error, 'Could not request bill'))
     }
   }
 

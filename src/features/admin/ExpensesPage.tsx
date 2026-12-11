@@ -15,6 +15,8 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { useDateRangeFilter } from '@/hooks/useDateRangeFilter'
 import { formatNPR } from '@/lib/currency'
+import { getErrorMessage } from '@/lib/errorMessage'
+import { logClientError } from '@/lib/logClientError'
 import { createExpense, deleteExpense, getRevenueTotal, listExpenses, updateExpense, type Expense } from '@/services/expenses'
 
 const CATEGORIES = ['RENT', 'ELECTRICITY', 'WATER', 'SALARY', 'RAW_MATERIALS', 'MAINTENANCE', 'MARKETING', 'OTHER'] as const
@@ -55,7 +57,8 @@ function ExpenseFormDialog({ expense, trigger, onSaved }: { expense?: Expense; t
       setOpen(false)
       onSaved()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Something went wrong')
+      logClientError('ExpensesPage.handleSubmit', error)
+      toast.error(getErrorMessage(error, 'Something went wrong'))
     } finally {
       setSubmitting(false)
     }
@@ -154,7 +157,8 @@ export function AdminExpensesPage() {
       toast.success('Expense deleted')
       refresh()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not delete expense')
+      logClientError('ExpensesPage.handleDelete', error)
+      toast.error(getErrorMessage(error, 'Could not delete expense'))
     }
   }
 

@@ -11,6 +11,8 @@ import { StatusBadge } from '@/components/common/StatusBadge'
 import { CartDrawer } from '@/features/waiter/CartDrawer'
 import { MenuBrowser } from '@/features/waiter/MenuBrowser'
 import { useOrderCart } from '@/features/waiter/useOrderCart'
+import { getErrorMessage } from '@/lib/errorMessage'
+import { logClientError } from '@/lib/logClientError'
 import {
   getCustomerOrderRequestStatus,
   resolveTableByQr,
@@ -104,7 +106,8 @@ export function CustomerOrderPage() {
       setSubmittedRequest({ requestId: result.request_id, requestToken: result.request_token })
       setCartOpen(false)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not send your order')
+      logClientError('CustomerOrderPage.handleSubmit', error)
+      toast.error(getErrorMessage(error, 'Could not send your order'))
     } finally {
       setSubmitting(false)
     }

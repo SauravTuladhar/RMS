@@ -14,6 +14,8 @@ import { DateRangeFilter } from '@/components/common/DateRangeFilter'
 import { EmptyState } from '@/components/common/EmptyState'
 import { useDateRangeFilter } from '@/hooks/useDateRangeFilter'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
+import { getErrorMessage } from '@/lib/errorMessage'
+import { logClientError } from '@/lib/logClientError'
 import { listAuditLogs } from '@/services/audit'
 import { getRestaurant, getSettings, updateRestaurant, updateSettings } from '@/services/settings'
 import { listStaff } from '@/services/staff'
@@ -122,7 +124,8 @@ export function AdminSettingsPage() {
       toast.success('Restaurant details updated')
       void queryClient.invalidateQueries({ queryKey: ['restaurant', restaurantId] })
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not save restaurant details')
+      logClientError('SettingsPage.handleSaveRestaurant', error)
+      toast.error(getErrorMessage(error, 'Could not save restaurant details'))
     } finally {
       setSavingRestaurant(false)
     }
@@ -141,7 +144,8 @@ export function AdminSettingsPage() {
       toast.success('Settings updated')
       void queryClient.invalidateQueries({ queryKey: ['settings', restaurantId] })
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not save settings')
+      logClientError('SettingsPage.handleSaveSettings', error)
+      toast.error(getErrorMessage(error, 'Could not save settings'))
     } finally {
       setSavingSettings(false)
     }

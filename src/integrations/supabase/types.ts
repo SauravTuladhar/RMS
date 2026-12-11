@@ -900,6 +900,17 @@ export type Database = {
         }
         Returns: string
       }
+      log_client_error: {
+        Args: {
+          p_context: string
+          p_message: string
+          p_stack?: string | null
+          p_url?: string | null
+          p_user_agent?: string | null
+          p_extra?: Json | null
+        }
+        Returns: undefined
+      }
       resolve_table_by_qr: {
         Args: { p_table_id: string; p_qr_token: string }
         Returns: Json

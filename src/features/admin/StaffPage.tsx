@@ -12,6 +12,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { EmptyState } from '@/components/common/EmptyState'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
+import { getErrorMessage } from '@/lib/errorMessage'
+import { logClientError } from '@/lib/logClientError'
 import { createStaffLogin, listStaff, updateStaff, type Staff } from '@/services/staff'
 
 const ROLES = ['OWNER', 'ADMIN', 'WAITER', 'FRONTDESK', 'CHEF'] as const
@@ -46,7 +48,8 @@ function AddStaffDialog({ onSaved }: { onSaved: () => void }) {
       toast.success('Staff login created')
       onSaved()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not create staff login')
+      logClientError('StaffPage.handleSubmit', error)
+      toast.error(getErrorMessage(error, 'Could not create staff login'))
     } finally {
       setSubmitting(false)
     }
@@ -135,7 +138,8 @@ function StaffEditDialog({ staff, onSaved }: { staff: Staff; onSaved: () => void
       setOpen(false)
       onSaved()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not update staff member')
+      logClientError('StaffPage.handleSubmit', error)
+      toast.error(getErrorMessage(error, 'Could not update staff member'))
     } finally {
       setSubmitting(false)
     }

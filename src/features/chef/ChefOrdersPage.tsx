@@ -10,6 +10,8 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { useRealtimeTable } from '@/hooks/useRealtimeTable'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
+import { getErrorMessage } from '@/lib/errorMessage'
+import { logClientError } from '@/lib/logClientError'
 import { cn } from '@/lib/utils'
 import { listKitchenOrders, updateOrderItemStatus, type Order, type OrderItem } from '@/services/orders'
 import { listStaff } from '@/services/staff'
@@ -188,7 +190,8 @@ export function ChefOrdersPage() {
       await updateOrderItemStatus(itemId, status)
       void queryClient.invalidateQueries({ queryKey })
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not update item')
+      logClientError('ChefOrdersPage.handleUpdateItem', error)
+      toast.error(getErrorMessage(error, 'Could not update item'))
     }
   }
 

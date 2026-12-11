@@ -15,6 +15,8 @@ import { Switch } from '@/components/ui/switch'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { EmptyState } from '@/components/common/EmptyState'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
+import { getErrorMessage } from '@/lib/errorMessage'
+import { logClientError } from '@/lib/logClientError'
 import {
   createCategory,
   deleteCategory,
@@ -64,7 +66,8 @@ function CategoryFormDialog({
       setOpen(false)
       onSaved()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Something went wrong')
+      logClientError('CategoriesPage.onSubmit', error)
+      toast.error(getErrorMessage(error, 'Something went wrong'))
     }
   }
 
@@ -126,7 +129,8 @@ export function AdminCategoriesPage() {
       )
       refresh()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not reorder')
+      logClientError('CategoriesPage.handleMove', error)
+      toast.error(getErrorMessage(error, 'Could not reorder'))
     }
   }
 
@@ -136,7 +140,8 @@ export function AdminCategoriesPage() {
       toast.success('Category deleted')
       refresh()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not delete category. Remove its items first.')
+      logClientError('CategoriesPage.handleDelete', error)
+      toast.error(getErrorMessage(error, 'Could not delete category. Remove its items first.'))
     }
   }
 

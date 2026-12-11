@@ -22,6 +22,8 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { supabase } from '@/integrations/supabase/client'
 import { formatNPR } from '@/lib/currency'
+import { getErrorMessage } from '@/lib/errorMessage'
+import { logClientError } from '@/lib/logClientError'
 import {
   archiveMenuItem,
   createAddon,
@@ -99,7 +101,8 @@ function ItemFormDialog({
       const { data } = supabase.storage.from('menu-images').getPublicUrl(path)
       setValue('image_url', data.publicUrl)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not upload image')
+      logClientError('MenuPage.handleImageSelected', error)
+      toast.error(getErrorMessage(error, 'Could not upload image'))
     } finally {
       setUploading(false)
     }
@@ -126,7 +129,8 @@ function ItemFormDialog({
       setOpen(false)
       onSaved()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Something went wrong')
+      logClientError('MenuPage.onSubmit', error)
+      toast.error(getErrorMessage(error, 'Something went wrong'))
     }
   }
 
@@ -298,7 +302,8 @@ function ItemOptionsDialog({ item, trigger, onSaved }: { item: MenuItemWithOptio
       setNewVariantPrice('')
       await refreshAndNotify()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not add variant')
+      logClientError('MenuPage.handleAddVariant', error)
+      toast.error(getErrorMessage(error, 'Could not add variant'))
     }
   }
 
@@ -310,7 +315,8 @@ function ItemOptionsDialog({ item, trigger, onSaved }: { item: MenuItemWithOptio
       setNewAddonPrice('')
       await refreshAndNotify()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not add add-on')
+      logClientError('MenuPage.handleAddAddon', error)
+      toast.error(getErrorMessage(error, 'Could not add add-on'))
     }
   }
 
@@ -433,7 +439,8 @@ export function AdminMenuPage() {
       toast.success('Item archived')
       refresh()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not archive item')
+      logClientError('MenuPage.handleArchive', error)
+      toast.error(getErrorMessage(error, 'Could not archive item'))
     }
   }
 

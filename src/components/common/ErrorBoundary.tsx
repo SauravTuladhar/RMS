@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
+import { logClientError } from '@/lib/logClientError'
 
 interface ErrorBoundaryProps {
   children: ReactNode
@@ -18,6 +19,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('Unhandled error in app render tree:', error, info.componentStack)
+    logClientError('error_boundary', error, { componentStack: info.componentStack ?? null })
   }
 
   handleReload = () => {

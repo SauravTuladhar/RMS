@@ -16,6 +16,8 @@ import { CartDrawer } from '@/features/waiter/CartDrawer'
 import { MenuBrowser } from '@/features/waiter/MenuBrowser'
 import { useOrderCart } from '@/features/waiter/useOrderCart'
 import { formatNPR } from '@/lib/currency'
+import { getErrorMessage } from '@/lib/errorMessage'
+import { logClientError } from '@/lib/logClientError'
 import { supabase } from '@/integrations/supabase/client'
 import { listDiscounts } from '@/services/billing'
 import {
@@ -70,7 +72,8 @@ function NewOrderDialog({
       onOpenChange(false)
       onCreated()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not create order')
+      logClientError('WaiterTablesPage.handleSubmit', error)
+      toast.error(getErrorMessage(error, 'Could not create order'))
     } finally {
       setSubmitting(false)
     }
@@ -149,7 +152,8 @@ function AddBatchDialog({
       onOpenChange(false)
       onAdded()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not add items')
+      logClientError('WaiterTablesPage.handleSubmit', error)
+      toast.error(getErrorMessage(error, 'Could not add items'))
     } finally {
       setSubmitting(false)
     }
@@ -202,7 +206,8 @@ function HoldOrderDialog({ orderId, onDone }: { orderId: string; onDone: () => v
       setOpen(false)
       onDone()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not hold order')
+      logClientError('WaiterTablesPage.handleSubmit', error)
+      toast.error(getErrorMessage(error, 'Could not hold order'))
     } finally {
       setSubmitting(false)
     }
@@ -264,7 +269,8 @@ function MergeIntoTableDialog({
       setOpen(false)
       onDone()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not merge tables')
+      logClientError('WaiterTablesPage.handleSubmit', error)
+      toast.error(getErrorMessage(error, 'Could not merge tables'))
     } finally {
       setSubmitting(false)
     }
@@ -375,7 +381,8 @@ function ReviewCustomerRequestDialog({
       toast.success('Order approved and sent to the kitchen')
       onDone()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not approve order')
+      logClientError('WaiterTablesPage.handleApprove', error)
+      toast.error(getErrorMessage(error, 'Could not approve order'))
     } finally {
       setSubmittingId(null)
     }
@@ -394,7 +401,8 @@ function ReviewCustomerRequestDialog({
       setReason('')
       onDone()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not reject request')
+      logClientError('WaiterTablesPage.handleReject', error)
+      toast.error(getErrorMessage(error, 'Could not reject request'))
     } finally {
       setSubmittingId(null)
     }
@@ -522,7 +530,8 @@ function TableOrderDialog({
       toast.success(discountChoice ? 'Discount applied' : 'Discount removed')
       refresh()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not apply discount')
+      logClientError('WaiterTablesPage.handleApplyDiscount', error)
+      toast.error(getErrorMessage(error, 'Could not apply discount'))
     }
   }
 
@@ -531,7 +540,8 @@ function TableOrderDialog({
       await updateOrderItemStatus(itemId, 'SERVED')
       refresh()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not update item')
+      logClientError('WaiterTablesPage.handleMarkServed', error)
+      toast.error(getErrorMessage(error, 'Could not update item'))
     }
   }
 
@@ -542,7 +552,8 @@ function TableOrderDialog({
       toast.success('Bill requested')
       refresh()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not request bill')
+      logClientError('WaiterTablesPage.handleRequestBill', error)
+      toast.error(getErrorMessage(error, 'Could not request bill'))
     }
   }
 
@@ -553,7 +564,8 @@ function TableOrderDialog({
       onOpenChange(false)
       onChanged()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not clear table')
+      logClientError('WaiterTablesPage.handleClearTable', error)
+      toast.error(getErrorMessage(error, 'Could not clear table'))
     }
   }
 
@@ -704,7 +716,8 @@ export function WaiterTablesPage() {
       toast.success(`${table.table_number} cleared`)
       refresh()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not clear table')
+      logClientError('WaiterTablesPage.handleClearTable', error)
+      toast.error(getErrorMessage(error, 'Could not clear table'))
     }
   }
 
