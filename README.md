@@ -7,8 +7,8 @@ Storage).
 
 ## Status
 
-This repository is being built in phases (see `InitialPrompt.txt` for the full
-specification). Completed so far:
+This repository is being built in phases (see [docs/InitialPrompt.txt](./docs/InitialPrompt.txt)
+for the full specification). Completed so far:
 
 - **Phase 1 — Project scaffold**: Vite + React + TypeScript + Tailwind CSS + shadcn/ui,
   the folder structure, and the Supabase client wrapper.
@@ -39,8 +39,11 @@ specification). Completed so far:
   page (Pending → Approved/Rejected). See [USER_GUIDE.md](./USER_GUIDE.md) for the
   walkthrough.
 
-Not yet built: automated tests (`tests/unit`, `tests/integration`, `tests/e2e` exist
-but are empty) and a production deployment pipeline.
+- **Tests**: Vitest unit tests (`tests/unit`) and a live-backend Playwright E2E suite
+  (`tests/e2e`) covering QR ordering, staff creation, and the FrontDesk role — see
+  [TESTING_GUIDE.md](./TESTING_GUIDE.md).
+
+Not yet built: a production deployment pipeline.
 
 ## Tech stack
 
@@ -100,7 +103,8 @@ supabase/
   seed.sql      development seed data
 
 tests/
-  unit/ integration/ e2e/   (scaffolded, not yet populated)
+  unit/   Vitest unit tests
+  e2e/    Playwright E2E suite (live-backend, see tests/e2e/README.md)
 ```
 
 ## Documentation
@@ -118,3 +122,5 @@ tests/
 - [API_DOCUMENTATION.md](./API_DOCUMENTATION.md) — the Supabase RPC surface and the
   `services/` layer that wraps it.
 - [TESTING_GUIDE.md](./TESTING_GUIDE.md) — test layout and what's covered so far.
+- [BACKUP_DR.md](./BACKUP_DR.md) — backup/disaster-recovery posture for the production
+  database.

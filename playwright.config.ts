@@ -1,8 +1,8 @@
 import { defineConfig } from '@playwright/test'
-import './test/e2e/env'
+import './tests/e2e/env'
 
 export default defineConfig({
-  testDir: './test/e2e',
+  testDir: './tests/e2e',
   timeout: 90_000,
   retries: 0,
   fullyParallel: false,

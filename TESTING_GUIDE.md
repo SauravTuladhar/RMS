@@ -1,25 +1,27 @@
 # Testing Guide
 
-No automated tests exist yet. The `tests/{unit,integration,e2e}` directories are
-scaffolded but empty — authentication, role-based routing, and all three dashboards
-(Phase 3) were built without test coverage so far.
+Two suites exist today:
 
-Planned, once a test runner is added:
+- **Unit** (`tests/unit`, Vitest): pure logic and small components — currency
+  formatting, date-range helpers, error-message mapping, client error logging, the
+  app-wide `ErrorBoundary`, and the waiter order-cart hook (`useOrderCart`).
+  Run with `npm run test:unit`.
+- **E2E** (`tests/e2e`, Playwright): a live-backend suite that runs against a real
+  Supabase project rather than a disposable local stack (see
+  [tests/e2e/README.md](./tests/e2e/README.md) for exactly what it covers, how it
+  stays safe to re-run, and how to point it at your own project). Run with
+  `npm run test:e2e`.
 
-- **Unit** (`tests/unit`): pure logic — price/discount/tax/payment calculations in
-  `src/lib` and `src/services`, order-status transitions, inventory deduction.
-- **Integration** (`tests/integration`): auth flows (login/signup/reset/
-  complete-setup), RBAC (role-based route access), order creation end-to-end against
-  a real Supabase project, realtime updates, payments and invoicing.
-- **E2E** (`tests/e2e`, Playwright): the full workflows described in the spec
-  (`InitialPrompt.txt`, section 21) — waiter places an order, chef updates item
-  status, admin closes a table and generates an invoice. Also now in scope: a
-  FRONTDESK login exercising the same table/order/discount actions as WAITER but
-  rejected for table setup and discount-code creation; seating a `RESERVED` table;
-  and the QR self-ordering flow end-to-end (anon submission → staff approval/rejection
-  → the customer's status page updating) — see
-  [RLS_POLICIES.md](./RLS_POLICIES.md#anonymous-access-qr-self-ordering) for the
-  anonymous-access model that flow depends on.
+Not yet built: an integration tier (RBAC/route-guard tests, realtime update tests)
+sitting between the two — currently those paths are only exercised by the E2E suite.
 
-No test runner (Vitest/Playwright) is installed yet; `package.json` has no `test`
-script. This guide will be filled in once one is added.
+## Scenarios the E2E suite covers
+
+The full workflows described in the original spec ([docs/InitialPrompt.txt](./docs/InitialPrompt.txt), section 21):
+waiter places an order, chef updates item status, admin closes a table and generates
+an invoice. Also in scope: a FRONTDESK login exercising the same table/order/discount
+actions as WAITER but rejected for table setup and discount-code creation; seating a
+`RESERVED` table; and the QR self-ordering flow end-to-end (anon submission → staff
+approval/rejection → the customer's status page updating) — see
+[RLS_POLICIES.md](./RLS_POLICIES.md#anonymous-access-qr-self-ordering) for the
+anonymous-access model that flow depends on.
