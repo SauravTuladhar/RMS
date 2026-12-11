@@ -5,8 +5,11 @@ auto-generated PostgREST layer (plain table reads/writes, governed by RLS — se
 [RLS_POLICIES.md](./RLS_POLICIES.md)) plus a set of atomic RPC functions for
 multi-step workflows, defined across
 `supabase/migrations/0009_rpc_functions.sql`, `0010_table_lifecycle_and_enhancements.sql`,
-`0012_reserved_table_ordering.sql`, and `0013_customer_qr_ordering.sql` (`0011` adds
-the `FRONTDESK` role to several of these but introduces no new RPC):
+`0012_reserved_table_ordering.sql`, `0013_customer_qr_ordering.sql`, `0015` (extends
+FRONTDESK billing/inventory access), `0016` (rate limiting), and `0017` (client error
+logging) (`0011`/`0014` reconcile the `FRONTDESK` role into several of these but
+introduce no new RPC — see
+[DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md#what-changed-after-0013)):
 
 **Authenticated staff RPCs** (callable only by a signed-in profile; each does its own
 role check inside, not just RLS):
@@ -34,8 +37,9 @@ role check inside, not just RLS):
   different `AVAILABLE` table.
 - `force_close_order` — **OWNER/ADMIN only.** Manager write-off of an order with an
   outstanding balance; never granted to WAITER/FRONTDESK.
-- `generate_invoice` / `record_payment` / `process_refund` — **OWNER/ADMIN only**,
-  billing has no WAITER/FRONTDESK/CHEF access at all.
+- `generate_invoice` / `record_payment` / `process_refund` / `record_purchase` —
+  **OWNER/ADMIN/FRONTDESK** as of `0015` (FRONTDESK handles cashier/billing duties
+  day to day); still no WAITER/CHEF access.
 - `regenerate_table_qr_token` — **OWNER/ADMIN only.** Rotates a table's QR
   "credential"; the old printed code stops working immediately.
 - `approve_customer_order_request` / `reject_customer_order_request` —
@@ -43,9 +47,11 @@ role check inside, not just RLS):
   calls `create_order_with_items`/`add_order_batch` directly with the request's
   stored items.
 
-**Anonymous (`anon`) RPCs** — the only three functions in the whole schema callable
-without a login, each validating a token itself rather than relying on RLS (see
-[RLS_POLICIES.md](./RLS_POLICIES.md#anonymous-access-qr-self-ordering)):
+**Anonymous (`anon`) RPCs** — the only functions in the whole schema callable without a
+login, each validating a token itself rather than relying on RLS (see
+[RLS_POLICIES.md](./RLS_POLICIES.md#anonymous-access-qr-self-ordering)). As of `0016`,
+the first three are also rate-limited per table/request via `enforce_rate_limit()`
+(keyed by `table_id`/`request_id`, since PostgREST gives these no reliable client IP):
 
 - `resolve_table_by_qr(table_id, qr_token)` — validates the table's QR "credential,"
   returns display info for the public ordering page.
@@ -54,6 +60,10 @@ without a login, each validating a token itself rather than relying on RLS (see
   `request_token` the customer's browser needs to check its own status.
 - `get_customer_order_request_status(request_id, request_token)` — what the
   customer's live status page polls; requires the token, not just the id.
+- `log_client_error(context, message, stack?, url?, user_agent?, extra?)` — added in
+  `0017`. Lets the anonymous customer page (and every authenticated page, via the
+  frontend's `ErrorBoundary`/catch blocks) record a failure to `client_error_logs`,
+  reviewable by OWNER/ADMIN. Never throws back to the caller.
 
 Each RPC is documented inline at its definition in the relevant migration file
 (parameters, return shape, and the invariants it enforces, e.g. status transitions or

@@ -4,9 +4,13 @@ Source of truth: `supabase/migrations/0008_rls_policies.sql` and the RPCs in
 `0009_rpc_functions.sql`, extended by `0010` (hold/merge/transfer/force-close),
 `0011` (adds the `FRONTDESK` role everywhere `WAITER` was allow-listed for an
 operational — non-setup, non-billing — action), `0012` (lets a `RESERVED` table be
-seated the same way an `AVAILABLE` one is), and `0013` (QR self-ordering — see
-[the anonymous access section](#anonymous-access-qr-self-ordering) below). This
-document explains the *why* behind each policy group.
+seated the same way an `AVAILABLE` one is), `0013` (QR self-ordering — see
+[the anonymous access section](#anonymous-access-qr-self-ordering) below), `0014`
+(reconciles production drift in `0011`-`0013`), `0015` (extends FRONTDESK to
+Billing/Inventory/Expenses), and `0016` (adds rate limiting to the three RPCs granted
+to `anon`). This document explains the *why* behind each policy group — see
+[DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md#what-changed-after-0013) for what each of
+those later migrations actually changed.
 
 ## The core principle
 

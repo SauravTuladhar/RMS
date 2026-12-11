@@ -1,8 +1,45 @@
 # Database Schema
 
-Source of truth: `supabase/migrations/0001` through `0013`. This document is a
+Source of truth: `supabase/migrations/0001` through `0017`. This document is a
 table-by-table reference generated from those migrations; if the two ever disagree,
 the SQL wins.
+
+### What changed after `0013`
+
+- **`0014_reconcile_frontdesk_rollout_and_qr_ordering.sql`** — a reconciliation
+  migration: production drift meant some of what `0011`-`0013` claimed to do (FRONTDESK
+  role usability, RESERVED-table ordering, QR self-ordering) hadn't actually taken full
+  effect, so `0014` re-applies the real, current bodies of every RPC those migrations
+  touched. Treat `0014` as authoritative over `0011`-`0013` for any function it also
+  defines.
+- **`0015_frontdesk_billing_inventory_expenses.sql`** — gives FRONTDESK the same
+  Billing/Inventory/Expenses access as OWNER/ADMIN (RLS policies + `generate_invoice`,
+  `record_payment`, `process_refund`, `record_purchase`).
+- **`0016_rate_limit_anon_ordering_rpcs.sql`** — adds `rpc_rate_limits` +
+  `enforce_rate_limit()`, called from the three RPCs granted to `anon`
+  (`resolve_table_by_qr`, `submit_customer_order_request`,
+  `get_customer_order_request_status`) to cap QR/table-id guessing and request
+  flooding, since PostgREST gives these no reliable client IP to key off.
+- **`0017_client_error_logs.sql`** — adds `client_error_logs` + `log_client_error()` so
+  the frontend ErrorBoundary and RPC-call catch blocks have somewhere durable to record
+  failures, reviewable by OWNER/ADMIN.
+
+### Current authoritative definition of each repeatedly-redefined RPC
+
+Several RPCs have been through more than one `create or replace function` across the
+migration history below. Rather than re-deriving "what does this function actually do
+right now" from git history each time, here's where each one currently stands:
+
+| Function | Current definition lives in |
+| --- | --- |
+| `create_order_with_items` | `0014` (adds RESERVED-table seating) |
+| `add_order_batch`, `update_order_item_status`, `request_bill`, `close_table`, `apply_order_discount`, `hold_order_and_release_table`, `resume_held_order`, `merge_tables`, `transfer_order_table` | `0014` |
+| `recompute_order_status` | `0010` |
+| `generate_invoice`, `record_payment`, `process_refund` | `0015` (adds FRONTDESK) |
+| `record_purchase` | `0015` (adds FRONTDESK) |
+| `resolve_table_by_qr`, `submit_customer_order_request`, `get_customer_order_request_status` | `0016` (adds rate limiting) |
+| `approve_customer_order_request`, `reject_customer_order_request` | `0014` |
+| `is_active_staff`, `current_restaurant_id`, `current_role`, `set_updated_at`, `write_audit_log`, `insert_priced_order_items`, `recompute_order_totals` | `0008`/`0009`/`0004`/`0005` — defined once, never redefined |
 
 All tables use `uuid` primary keys (`gen_random_uuid()`), `NUMERIC` for every monetary
 column, and `created_at`/`updated_at timestamptz` columns kept current by the shared

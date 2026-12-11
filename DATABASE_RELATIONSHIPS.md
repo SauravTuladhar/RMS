@@ -24,7 +24,12 @@ restaurants
   └─ notifications
   └─ expenses
   └─ audit_logs
+  └─ client_error_logs   (restaurant_id nullable — unresolvable for some anon/QR errors)
 ```
+
+`rpc_rate_limits` (added `0016`) isn't shown above since it has no `restaurant_id` at
+all — it's a bucket/key counter (e.g. keyed by `table_id` or `request_id` as plain
+text) shared across the whole project, not a tenant-scoped business table.
 
 ## The order lifecycle
 
