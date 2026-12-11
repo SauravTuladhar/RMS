@@ -193,6 +193,7 @@ export function AdminCategoriesPage() {
                     disabled={index === 0}
                     onClick={() => handleMove(categories, index, -1)}
                     type="button"
+                    aria-label={`Move ${category.name} up`}
                   >
                     <ArrowUp />
                   </Button>
@@ -202,6 +203,7 @@ export function AdminCategoriesPage() {
                     disabled={index === categories.length - 1}
                     onClick={() => handleMove(categories, index, 1)}
                     type="button"
+                    aria-label={`Move ${category.name} down`}
                   >
                     <ArrowDown />
                   </Button>

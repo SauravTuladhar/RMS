@@ -217,7 +217,13 @@ export function ChefOrdersPage() {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Kitchen orders</h1>
-        <Button variant="outline" size="icon" onClick={toggleMuted} title={muted ? 'Unmute alerts' : 'Mute alerts'}>
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={toggleMuted}
+          title={muted ? 'Unmute alerts' : 'Mute alerts'}
+          aria-label={muted ? 'Unmute alerts' : 'Mute alerts'}
+        >
           {muted ? <VolumeX /> : <Volume2 />}
         </Button>
       </div>

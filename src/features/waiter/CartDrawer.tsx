@@ -66,6 +66,7 @@ export function CartDrawer({
                       variant="outline"
                       size="icon-sm"
                       onClick={() => cart.setQuantity(line.key, line.quantity - 1)}
+                      aria-label={`Decrease quantity of ${line.name}`}
                     >
                       <Minus />
                     </Button>
@@ -75,10 +76,11 @@ export function CartDrawer({
                       variant="outline"
                       size="icon-sm"
                       onClick={() => cart.setQuantity(line.key, line.quantity + 1)}
+                      aria-label={`Increase quantity of ${line.name}`}
                     >
                       <Plus />
                     </Button>
-                    <Button type="button" variant="ghost" size="icon-sm" onClick={() => cart.removeLine(line.key)}>
+                    <Button type="button" variant="ghost" size="icon-sm" onClick={() => cart.removeLine(line.key)} aria-label={`Remove ${line.name} from cart`}>
                       <Trash2 />
                     </Button>
                   </div>

@@ -131,11 +131,11 @@ function ItemConfigDialog({
           <div className="flex items-center justify-between">
             <Label>Quantity</Label>
             <div className="flex items-center gap-3">
-              <Button type="button" variant="outline" size="icon-sm" onClick={() => setQuantity((q) => Math.max(1, q - 1))}>
+              <Button type="button" variant="outline" size="icon-sm" onClick={() => setQuantity((q) => Math.max(1, q - 1))} aria-label="Decrease quantity">
                 <Minus />
               </Button>
               <span className="w-6 text-center">{quantity}</span>
-              <Button type="button" variant="outline" size="icon-sm" onClick={() => setQuantity((q) => q + 1)}>
+              <Button type="button" variant="outline" size="icon-sm" onClick={() => setQuantity((q) => q + 1)} aria-label="Increase quantity">
                 <Plus />
               </Button>
             </div>

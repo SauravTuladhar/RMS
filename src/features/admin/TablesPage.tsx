@@ -340,10 +340,10 @@ export function AdminTablesPage() {
         <h1 className="text-2xl font-semibold">Tables</h1>
         <div className="flex items-center gap-2">
           <div className="flex items-center rounded-lg border p-0.5">
-            <Button variant={view === 'grid' ? 'secondary' : 'ghost'} size="icon-sm" onClick={() => setView('grid')} type="button">
+            <Button variant={view === 'grid' ? 'secondary' : 'ghost'} size="icon-sm" onClick={() => setView('grid')} type="button" aria-label="Grid view">
               <Grid2x2 />
             </Button>
-            <Button variant={view === 'list' ? 'secondary' : 'ghost'} size="icon-sm" onClick={() => setView('list')} type="button">
+            <Button variant={view === 'list' ? 'secondary' : 'ghost'} size="icon-sm" onClick={() => setView('list')} type="button" aria-label="List view">
               <LayoutList />
             </Button>
           </div>
