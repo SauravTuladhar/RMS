@@ -201,17 +201,6 @@ export async function listHeldOrders(restaurantId: string) {
   return data
 }
 
-export async function listHeldOrdersForWaiter(restaurantId: string, waiterId: string) {
-  const { data, error } = await supabase
-    .from('orders')
-    .select('*')
-    .eq('restaurant_id', restaurantId)
-    .eq('waiter_id', waiterId)
-    .not('held_until', 'is', null)
-    .order('held_until')
-  if (error) throw error
-  return data
-}
 
 export async function listOrderStatusHistory(orderId: string) {
   const { data, error } = await supabase

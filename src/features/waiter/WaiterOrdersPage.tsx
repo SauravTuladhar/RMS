@@ -14,7 +14,7 @@ import { useAuth } from '@/features/auth/useAuth'
 import { useRealtimeTable } from '@/hooks/useRealtimeTable'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { formatNPR } from '@/lib/currency'
-import { listActiveOrdersForWaiter, listHeldOrdersForWaiter, requestBill, updateOrderItemStatus } from '@/services/orders'
+import { listActiveOrdersForWaiter, listHeldOrders, requestBill, updateOrderItemStatus } from '@/services/orders'
 import { listTables, resumeHeldOrder, type RestaurantTable } from '@/services/tables'
 
 function ResumeHeldOrderDialog({
@@ -94,10 +94,10 @@ export function WaiterOrdersPage() {
     queryFn: () => listActiveOrdersForWaiter(restaurantId, waiterId),
     refetchInterval: 15000,
   })
-  const heldOrdersKey = ['heldOrders', restaurantId, waiterId]
+  const heldOrdersKey = ['heldOrders', restaurantId]
   const heldOrdersQuery = useQuery({
     queryKey: heldOrdersKey,
-    queryFn: () => listHeldOrdersForWaiter(restaurantId, waiterId),
+    queryFn: () => listHeldOrders(restaurantId),
     refetchInterval: 30000,
   })
   const tablesQuery = useQuery({ queryKey: ['tables', restaurantId], queryFn: () => listTables(restaurantId) })
