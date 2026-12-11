@@ -42,8 +42,10 @@ for the full specification). Completed so far:
 - **Tests**: Vitest unit tests (`tests/unit`) and a live-backend Playwright E2E suite
   (`tests/e2e`) covering QR ordering, staff creation, and the FrontDesk role — see
   [TESTING_GUIDE.md](./TESTING_GUIDE.md).
-
-Not yet built: a production deployment pipeline.
+- **CI**: GitHub Actions (`.github/workflows/ci.yml`) runs lint, typecheck, unit
+  tests, and a production build on every push/PR to `main`. The live-backend E2E
+  suite is intentionally excluded from CI (see [TESTING_GUIDE.md](./TESTING_GUIDE.md))
+  and stays a manual/local-only run. Production hosting is on Vercel.
 
 ## Tech stack
 

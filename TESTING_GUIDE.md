@@ -15,6 +15,14 @@ Two suites exist today:
 Not yet built: an integration tier (RBAC/route-guard tests, realtime update tests)
 sitting between the two — currently those paths are only exercised by the E2E suite.
 
+## CI
+
+`.github/workflows/ci.yml` runs lint, typecheck (`tsc -b`), `npm run test:unit`, and
+`npm run build` on every push/PR to `main`. Only the unit suite runs in CI — the E2E
+suite needs real OWNER credentials and mutates a real restaurant's tables/orders, so
+it's deliberately kept out of CI and run manually (see
+[tests/e2e/README.md](./tests/e2e/README.md)).
+
 ## Scenarios the E2E suite covers
 
 The full workflows described in the original spec ([docs/InitialPrompt.txt](./docs/InitialPrompt.txt), section 21):
