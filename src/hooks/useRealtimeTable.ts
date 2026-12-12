@@ -7,7 +7,12 @@ import { supabase } from '@/integrations/supabase/client'
  * invalidates the given query keys on any change. `tables` should be a stable array
  * (module-level constant or memoized) -- it's joined into the effect's dep key.
  */
-export function useRealtimeTable(tables: string[], restaurantId: string, queryKeys: QueryKey[]) {
+export function useRealtimeTable(
+  tables: string[],
+  restaurantId: string,
+  queryKeys: QueryKey[],
+  channelSuffix = '',
+) {
   const queryClient = useQueryClient()
   const queryKeysRef = useRef(queryKeys)
   queryKeysRef.current = queryKeys
@@ -15,7 +20,7 @@ export function useRealtimeTable(tables: string[], restaurantId: string, queryKe
   const tablesKey = tables.join(',')
 
   useEffect(() => {
-    const channel = supabase.channel(`rt:${tablesKey}:${restaurantId}`)
+    const channel = supabase.channel(`rt:${tablesKey}:${restaurantId}${channelSuffix ? `:${channelSuffix}` : ''}`)
     for (const table of tablesKey.split(',')) {
       channel.on(
         'postgres_changes',
@@ -30,5 +35,5 @@ export function useRealtimeTable(tables: string[], restaurantId: string, queryKe
     return () => {
       void supabase.removeChannel(channel)
     }
-  }, [tablesKey, restaurantId, queryClient])
+  }, [tablesKey, restaurantId, queryClient, channelSuffix])
 }

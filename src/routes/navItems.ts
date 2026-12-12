@@ -27,6 +27,7 @@ export const ADMIN_NAV: NavItem[] = [
   { label: 'Inventory', to: '/admin/inventory', icon: Boxes },
   { label: 'Expenses', to: '/admin/expenses', icon: Wallet },
   { label: 'Settings', to: '/admin/settings', icon: Settings },
+  { label: 'Notifications', to: '/admin/notifications', icon: Bell },
 ]
 
 export const WAITER_NAV: NavItem[] = [

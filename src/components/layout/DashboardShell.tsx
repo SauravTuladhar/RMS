@@ -1,9 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
-import { Bell, MoreHorizontal, UtensilsCrossed } from 'lucide-react'
+import { Bell, MoreHorizontal, UtensilsCrossed, Volume2, VolumeX } from 'lucide-react'
 import { useState } from 'react'
 import type { ComponentType } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import {
   DropdownMenu,
@@ -13,9 +13,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Separator } from '@/components/ui/separator'
 import { useAuth } from '@/features/auth/useAuth'
-import { useRestaurantId } from '@/hooks/useRestaurantId'
+import { useNotificationSound } from '@/hooks/useNotificationSound'
 import { cn } from '@/lib/utils'
-import { listNotifications } from '@/services/notifications'
 
 export interface NavItem {
   label: string
@@ -31,18 +30,6 @@ function initialsFor(fullName: string | undefined) {
     .slice(0, 2)
     .map((part) => part[0]!.toUpperCase())
     .join('')
-}
-
-function useUnreadNotificationCount(enabled: boolean) {
-  const restaurantId = useRestaurantId()
-  const { profile } = useAuth()
-  const { data } = useQuery({
-    queryKey: ['notifications-unread', restaurantId, profile?.id],
-    queryFn: () => listNotifications(restaurantId, profile!.id, profile!.role),
-    enabled: enabled && !!profile,
-    refetchInterval: 30_000,
-  })
-  return data?.filter((n) => !n.is_read).length ?? 0
 }
 
 function NavLinkItem({ item, onClick }: { item: NavItem; onClick?: () => void }) {
@@ -69,7 +56,7 @@ export function DashboardShell({ navItems }: { navItems: NavItem[] }) {
   const [moreOpen, setMoreOpen] = useState(false)
 
   const notificationsItem = navItems.find((item) => item.label === 'Notifications')
-  const unreadCount = useUnreadNotificationCount(!!notificationsItem)
+  const { unreadCount, muted, toggleMuted } = useNotificationSound(!!notificationsItem)
 
   const primaryItems = navItems.slice(0, navItems.length > 4 ? 3 : 4)
   const moreItems = navItems.length > 4 ? navItems.slice(3) : []
@@ -95,16 +82,22 @@ export function DashboardShell({ navItems }: { navItems: NavItem[] }) {
           <span className="text-muted-foreground text-sm font-medium">{profile?.role}</span>
           <div className="flex items-center gap-1">
             {notificationsItem && (
-              <Link
-                to={notificationsItem.to}
-                className="hover:bg-muted relative flex size-9 items-center justify-center rounded-lg"
-              >
-                <Bell className="size-4.5" />
-                {unreadCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary" />
-                )}
-                <span className="sr-only">Notifications</span>
-              </Link>
+              <>
+                <Button variant="ghost" size="icon" className="size-9" onClick={toggleMuted}>
+                  {muted ? <VolumeX className="size-4.5" /> : <Volume2 className="size-4.5" />}
+                  <span className="sr-only">{muted ? 'Unmute notifications' : 'Mute notifications'}</span>
+                </Button>
+                <Link
+                  to={notificationsItem.to}
+                  className="hover:bg-muted relative flex size-9 items-center justify-center rounded-lg"
+                >
+                  <Bell className="size-4.5" />
+                  {unreadCount > 0 && (
+                    <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary" />
+                  )}
+                  <span className="sr-only">Notifications</span>
+                </Link>
+              </>
             )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

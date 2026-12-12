@@ -109,6 +109,7 @@ function App() {
           <Route path="/admin/inventory" element={<AdminInventoryPage />} />
           <Route path="/admin/expenses" element={<AdminExpensesPage />} />
           <Route path="/admin/settings" element={<AdminSettingsPage />} />
+          <Route path="/admin/notifications" element={<NotificationsPage />} />
         </Route>
 
         <Route element={<RoleLayout roles={['WAITER']} navItems={WAITER_NAV} />}>

@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { Volume2, VolumeX } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -9,12 +8,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
-import { useMutedSound } from '@/hooks/useMutedSound'
 import { useRealtimeTable } from '@/hooks/useRealtimeTable'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
-import { playNotificationSound } from '@/lib/notificationSound'
 import { cn } from '@/lib/utils'
 import { listKitchenOrders, updateOrderItemStatus, type Order, type OrderItem } from '@/services/orders'
 import { listStaff } from '@/services/staff'
@@ -112,9 +109,7 @@ export function ChefOrdersPage() {
   const restaurantId = useRestaurantId()
   const queryClient = useQueryClient()
   const [filter, setFilter] = useState<OrderItem['status'] | 'ALL'>('ALL')
-  const { muted, toggleMuted } = useMutedSound('chef-kds-muted')
   const [now, setNow] = useState(() => Date.now())
-  const seenOrderIds = useRef<Set<string> | null>(null)
 
   const queryKey = ['kitchenOrders', restaurantId]
   const ordersQuery = useQuery({
@@ -140,16 +135,6 @@ export function ChefOrdersPage() {
     const interval = setInterval(() => setNow(Date.now()), 30000)
     return () => clearInterval(interval)
   }, [])
-
-  useEffect(() => {
-    if (!ordersQuery.data) return
-    const currentIds = new Set(ordersQuery.data.map((o) => o.id))
-    if (seenOrderIds.current) {
-      const hasNew = [...currentIds].some((id) => !seenOrderIds.current!.has(id))
-      if (hasNew && !muted) playNotificationSound()
-    }
-    seenOrderIds.current = currentIds
-  }, [ordersQuery.data, muted])
 
   async function handleUpdateItem(itemId: string, status: OrderItem['status']) {
     try {
@@ -181,20 +166,7 @@ export function ChefOrdersPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title="Kitchen orders"
-        actions={
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={toggleMuted}
-            title={muted ? 'Unmute alerts' : 'Mute alerts'}
-            aria-label={muted ? 'Unmute alerts' : 'Mute alerts'}
-          >
-            {muted ? <VolumeX /> : <Volume2 />}
-          </Button>
-        }
-      />
+      <PageHeader title="Kitchen orders" />
 
       <div className="flex flex-wrap gap-2">
         {FILTERS.map((f) => (

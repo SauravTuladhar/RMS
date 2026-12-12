@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { Volume2, VolumeX } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -13,13 +12,11 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { useAuth } from '@/features/auth/useAuth'
-import { useMutedSound } from '@/hooks/useMutedSound'
 import { useRealtimeTable } from '@/hooks/useRealtimeTable'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { formatNPR } from '@/lib/currency'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
-import { playNotificationSound } from '@/lib/notificationSound'
 import { listActiveOrdersForWaiter, listHeldOrders, requestBill, updateOrderItemStatus } from '@/services/orders'
 import { listTables, resumeHeldOrder, type RestaurantTable } from '@/services/tables'
 
@@ -111,21 +108,6 @@ export function WaiterOrdersPage() {
 
   useRealtimeTable(['orders', 'order_items', 'order_batches'], restaurantId, [queryKey])
 
-  const { muted, toggleMuted } = useMutedSound('waiter-orders-muted')
-  const seenReadyItemIds = useRef<Set<string> | null>(null)
-
-  useEffect(() => {
-    if (!ordersQuery.data) return
-    const readyIds = new Set(
-      ordersQuery.data.flatMap((o) => o.items.filter((i) => i.status === 'READY').map((i) => i.id)),
-    )
-    if (seenReadyItemIds.current) {
-      const hasNew = [...readyIds].some((id) => !seenReadyItemIds.current!.has(id))
-      if (hasNew && !muted) playNotificationSound()
-    }
-    seenReadyItemIds.current = readyIds
-  }, [ordersQuery.data, muted])
-
   function refresh() {
     void queryClient.invalidateQueries({ queryKey })
     void queryClient.invalidateQueries({ queryKey: heldOrdersKey })
@@ -174,20 +156,7 @@ export function WaiterOrdersPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title="My orders"
-        actions={
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={toggleMuted}
-            title={muted ? 'Unmute alerts' : 'Mute alerts'}
-            aria-label={muted ? 'Unmute alerts' : 'Mute alerts'}
-          >
-            {muted ? <VolumeX /> : <Volume2 />}
-          </Button>
-        }
-      />
+      <PageHeader title="My orders" />
 
       {heldOrders.length > 0 && (
         <div className="flex flex-col gap-2">
