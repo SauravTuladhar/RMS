@@ -14,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { EmptyState } from '@/components/common/EmptyState'
+import { PageHeader } from '@/components/common/PageHeader'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
@@ -149,17 +150,19 @@ export function AdminCategoriesPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Categories</h1>
-        <CategoryFormDialog
-          onSaved={refresh}
-          trigger={
-            <Button>
-              <Plus /> New category
-            </Button>
-          }
-        />
-      </div>
+      <PageHeader
+        title="Categories"
+        actions={
+          <CategoryFormDialog
+            onSaved={refresh}
+            trigger={
+              <Button>
+                <Plus /> New category
+              </Button>
+            }
+          />
+        }
+      />
 
       {categoriesQuery.isLoading && (
         <div className="flex flex-col gap-2">

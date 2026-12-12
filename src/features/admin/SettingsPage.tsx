@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DateRangeFilter } from '@/components/common/DateRangeFilter'
 import { EmptyState } from '@/components/common/EmptyState'
+import { PageHeader } from '@/components/common/PageHeader'
 import { useDateRangeFilter } from '@/hooks/useDateRangeFilter'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { getErrorMessage } from '@/lib/errorMessage'
@@ -162,7 +163,7 @@ export function AdminSettingsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">Settings</h1>
+      <PageHeader title="Settings" />
 
       <Tabs defaultValue="general">
         <TabsList>

@@ -218,7 +218,7 @@ export function MenuBrowser({
               {itemsInCategory.map((item) => (
                 <Card
                   key={item.id}
-                  className={mode === 'order' && item.is_available ? 'cursor-pointer transition-colors hover:border-primary' : ''}
+                  className={mode === 'order' && item.is_available ? 'shadow-soft-hover cursor-pointer transition-colors hover:border-primary' : ''}
                   onClick={() => {
                     if (mode === 'order' && item.is_available && onAddToCart) setConfigItem(item)
                   }}

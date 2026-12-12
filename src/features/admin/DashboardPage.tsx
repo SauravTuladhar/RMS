@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
+import { Boxes, CheckCircle2, ClipboardList, FileWarning, LayoutGrid, Receipt, Users, Wallet, XCircle, type LucideIcon } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DateRangeFilter } from '@/components/common/DateRangeFilter'
 import { EmptyState } from '@/components/common/EmptyState'
+import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { useDateRangeFilter } from '@/hooks/useDateRangeFilter'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
@@ -17,13 +19,22 @@ import { listTables } from '@/services/tables'
 
 const CHART_COLORS = ['#6366f1', '#22c55e', '#f59e0b', '#ef4444', '#06b6d4', '#8b5cf6', '#ec4899']
 
-function StatCard({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
+function StatCard({ icon: Icon, label, value, warn }: { icon: LucideIcon; label: string; value: string; warn?: boolean }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-sm font-normal text-muted-foreground">{label}</CardTitle>
-      </CardHeader>
-      <CardContent className={`text-xl font-semibold ${warn ? 'text-destructive' : ''}`}>{value}</CardContent>
+    <Card className="shadow-soft-hover">
+      <CardContent className="flex items-center gap-3">
+        <div
+          className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${
+            warn ? 'bg-destructive/10 text-destructive' : 'bg-primary/10 text-primary'
+          }`}
+        >
+          <Icon className="size-5" />
+        </div>
+        <div className="flex flex-col">
+          <span className="text-muted-foreground text-xs">{label}</span>
+          <span className={`text-xl font-semibold ${warn ? 'text-destructive' : ''}`}>{value}</span>
+        </div>
+      </CardContent>
     </Card>
   )
 }
@@ -90,21 +101,18 @@ export function AdminDashboardPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Dashboard</h1>
-        <DateRangeFilter value={dateFilter} />
-      </div>
+      <PageHeader title="Dashboard" actions={<DateRangeFilter value={dateFilter} />} />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        <StatCard label="Net sales" value={formatNPR(salesQuery.data?.netSales ?? 0)} />
-        <StatCard label="Orders" value={String(ordersReportQuery.data?.totalOrders ?? 0)} />
-        <StatCard label="Completed" value={String(ordersReportQuery.data?.completedOrders ?? 0)} />
-        <StatCard label="Cancelled" value={String(ordersReportQuery.data?.cancelledOrders ?? 0)} />
-        <StatCard label="Avg order value" value={formatNPR(ordersReportQuery.data?.avgOrderValue ?? 0)} />
-        <StatCard label="Available tables" value={String(availableTables)} />
-        <StatCard label="Occupied tables" value={String(occupiedTables)} />
-        <StatCard label="Low stock items" value={String(lowStockCount)} warn={lowStockCount > 0} />
-        <StatCard label="Unpaid invoices" value={String(unpaidInvoices)} warn={unpaidInvoices > 0} />
+        <StatCard icon={Wallet} label="Net sales" value={formatNPR(salesQuery.data?.netSales ?? 0)} />
+        <StatCard icon={ClipboardList} label="Orders" value={String(ordersReportQuery.data?.totalOrders ?? 0)} />
+        <StatCard icon={CheckCircle2} label="Completed" value={String(ordersReportQuery.data?.completedOrders ?? 0)} />
+        <StatCard icon={XCircle} label="Cancelled" value={String(ordersReportQuery.data?.cancelledOrders ?? 0)} />
+        <StatCard icon={Receipt} label="Avg order value" value={formatNPR(ordersReportQuery.data?.avgOrderValue ?? 0)} />
+        <StatCard icon={LayoutGrid} label="Available tables" value={String(availableTables)} />
+        <StatCard icon={Users} label="Occupied tables" value={String(occupiedTables)} />
+        <StatCard icon={Boxes} label="Low stock items" value={String(lowStockCount)} warn={lowStockCount > 0} />
+        <StatCard icon={FileWarning} label="Unpaid invoices" value={String(unpaidInvoices)} warn={unpaidInvoices > 0} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

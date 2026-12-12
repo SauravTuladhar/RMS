@@ -1,10 +1,28 @@
 import { useQuery } from '@tanstack/react-query'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Bell, CheckCircle2, ChefHat, ClipboardList, Flame, type LucideIcon } from 'lucide-react'
+import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { PageHeader } from '@/components/common/PageHeader'
 import { useAuth } from '@/features/auth/useAuth'
 import { useRealtimeTable } from '@/hooks/useRealtimeTable'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { listCompletedKitchenOrders, listKitchenOrders } from '@/services/orders'
+
+function StatCard({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
+  return (
+    <Card className="shadow-soft-hover">
+      <CardContent className="flex items-center gap-3">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <Icon className="size-5" />
+        </div>
+        <div className="flex flex-col">
+          <span className="text-muted-foreground text-xs">{label}</span>
+          <span className="text-xl font-semibold">{value}</span>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
 
 export function ChefDashboardPage() {
   const restaurantId = useRestaurantId()
@@ -42,44 +60,19 @@ export function ChefDashboardPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Welcome back, {profile?.full_name?.split(' ')[0] ?? 'chef'}</h1>
-        <p className="text-muted-foreground text-sm">Here's what's cooking right now.</p>
-      </div>
+      <PageHeader
+        title={`Welcome back, ${profile?.full_name?.split(' ')[0] ?? 'chef'}`}
+        description="Here's what's cooking right now."
+      />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-normal text-muted-foreground">Active orders</CardTitle>
-          </CardHeader>
-          <CardContent className="text-2xl font-semibold">{activeOrders.length}</CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-normal text-muted-foreground">New items</CardTitle>
-          </CardHeader>
-          <CardContent className="text-2xl font-semibold">{newCount}</CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-normal text-muted-foreground">Preparing</CardTitle>
-          </CardHeader>
-          <CardContent className="text-2xl font-semibold">{preparingCount}</CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-normal text-muted-foreground">Ready</CardTitle>
-          </CardHeader>
-          <CardContent className="text-2xl font-semibold">{readyCount}</CardContent>
-        </Card>
+        <StatCard icon={ClipboardList} label="Active orders" value={String(activeOrders.length)} />
+        <StatCard icon={Bell} label="New items" value={String(newCount)} />
+        <StatCard icon={Flame} label="Preparing" value={String(preparingCount)} />
+        <StatCard icon={ChefHat} label="Ready" value={String(readyCount)} />
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm font-normal text-muted-foreground">Completed today</CardTitle>
-        </CardHeader>
-        <CardContent className="text-2xl font-semibold">{completedToday}</CardContent>
-      </Card>
+      <StatCard icon={CheckCircle2} label="Completed today" value={String(completedToday)} />
     </div>
   )
 }

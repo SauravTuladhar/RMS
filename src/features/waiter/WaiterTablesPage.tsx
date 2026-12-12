@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/common/EmptyState'
+import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { CartDrawer } from '@/features/waiter/CartDrawer'
@@ -739,7 +740,7 @@ export function WaiterTablesPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Tables</h1>
+      <PageHeader title="Tables" />
 
       {tables.length === 0 ? (
         <EmptyState title="No tables yet" description="Ask an admin to set up tables." />
@@ -748,7 +749,7 @@ export function WaiterTablesPage() {
           {tables.map((table) => {
             const pendingRequests = pendingRequestsByTableId.get(table.id) ?? []
             return (
-              <Card key={table.id} className="cursor-pointer transition-colors hover:border-primary" onClick={() => setSelectedTable(table)}>
+              <Card key={table.id} className="shadow-soft-hover cursor-pointer transition-colors hover:border-primary" onClick={() => setSelectedTable(table)}>
                 <CardHeader>
                   <div className="flex items-center justify-between">
                     <CardTitle>{table.table_number}</CardTitle>

@@ -3,6 +3,7 @@ import { format } from 'date-fns'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/common/EmptyState'
+import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { listCompletedKitchenOrders } from '@/services/orders'
@@ -33,7 +34,7 @@ export function ChefCompletedPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Completed today</h1>
+      <PageHeader title="Completed today" />
 
       {orders.length === 0 ? (
         <EmptyState title="Nothing completed yet" description="Served and completed orders from today will show up here." />

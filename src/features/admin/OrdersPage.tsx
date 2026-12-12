@@ -13,7 +13,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { DateRangeFilter } from '@/components/common/DateRangeFilter'
 import { EmptyState } from '@/components/common/EmptyState'
+import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
+import { useAuth } from '@/features/auth/useAuth'
 import { useDateRangeFilter } from '@/hooks/useDateRangeFilter'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { formatNPR } from '@/lib/currency'
@@ -212,6 +214,7 @@ function OrderDetailDialog({
   order,
   tableNumber,
   waiterName,
+  canManage,
   open,
   onOpenChange,
   onChanged,
@@ -219,6 +222,7 @@ function OrderDetailDialog({
   order: Order
   tableNumber: string | null
   waiterName: string | null
+  canManage: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
   onChanged: () => void
@@ -323,7 +327,7 @@ function OrderDetailDialog({
               </>
             )}
 
-            {!TERMINAL_STATUSES.includes(order.order_status) && (
+            {canManage && !TERMINAL_STATUSES.includes(order.order_status) && (
               <div className="flex gap-2">
                 <CancelOrderDialog orderId={order.id} onCancelled={onChanged} />
                 <ForceCloseOrderDialog orderId={order.id} onDone={onChanged} />
@@ -340,6 +344,8 @@ function OrderDetailDialog({
 
 export function AdminOrdersPage() {
   const restaurantId = useRestaurantId()
+  const { profile } = useAuth()
+  const canManage = profile?.role === 'OWNER' || profile?.role === 'ADMIN'
   const queryClient = useQueryClient()
   const dateFilter = useDateRangeFilter('today')
   const [search, setSearch] = useState('')
@@ -382,7 +388,7 @@ export function AdminOrdersPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Orders</h1>
+      <PageHeader title="Orders" />
 
       <div className="flex flex-wrap items-center gap-2">
         <Input placeholder="Search order number…" value={search} onChange={(e) => setSearch(e.target.value)} className="w-48" />
@@ -435,7 +441,7 @@ export function AdminOrdersPage() {
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-medium">{formatNPR(order.total_amount)}</span>
                       <ResumeHeldOrderDialog orderId={order.id} availableTables={availableTables} onDone={refresh} />
-                      <ForceCloseOrderDialog orderId={order.id} onDone={refresh} />
+                      {canManage && <ForceCloseOrderDialog orderId={order.id} onDone={refresh} />}
                     </div>
                   </div>
                 )
@@ -483,6 +489,7 @@ export function AdminOrdersPage() {
           order={selectedOrder}
           tableNumber={selectedOrder.table_id ? tableNumberById.get(selectedOrder.table_id) ?? null : null}
           waiterName={selectedOrder.waiter_id ? waiterNameById.get(selectedOrder.waiter_id) ?? null : null}
+          canManage={canManage}
           open={!!selectedOrder}
           onOpenChange={(open) => !open && setSelectedOrder(null)}
           onChanged={refresh}

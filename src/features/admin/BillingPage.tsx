@@ -14,6 +14,7 @@ import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { EmptyState } from '@/components/common/EmptyState'
+import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { formatNPR } from '@/lib/currency'
@@ -538,7 +539,7 @@ function DiscountsTab() {
 export function AdminBillingPage() {
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Billing</h1>
+      <PageHeader title="Billing" />
       <Tabs defaultValue="to-invoice">
         <TabsList>
           <TabsTrigger value="to-invoice">To invoice</TabsTrigger>

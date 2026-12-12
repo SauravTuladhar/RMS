@@ -5,6 +5,16 @@ import { RequireGuest, RequireNoProfileYet, RootRedirect } from '@/routes/guards
 import { ADMIN_NAV, CHEF_NAV, FRONTDESK_NAV, WAITER_NAV } from '@/routes/navItems'
 import { RoleLayout } from '@/routes/RoleLayout'
 import { NotificationsList } from '@/components/common/NotificationsList'
+import { PageHeader } from '@/components/common/PageHeader'
+
+function NotificationsPage() {
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHeader title="Notifications" />
+      <NotificationsList />
+    </div>
+  )
+}
 
 const CompleteSetupPage = lazy(() => import('@/features/auth/CompleteSetupPage').then((m) => ({ default: m.CompleteSetupPage })))
 const ForgotPasswordPage = lazy(() => import('@/features/auth/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage })))
@@ -108,31 +118,21 @@ function App() {
           <Route path="/waiter/menu" element={<WaiterMenuPage />} />
           <Route
             path="/waiter/notifications"
-            element={
-              <div className="flex flex-col gap-4">
-                <h1 className="text-2xl font-semibold">Notifications</h1>
-                <NotificationsList />
-              </div>
-            }
+            element={<NotificationsPage />}
           />
         </Route>
 
         <Route element={<RoleLayout roles={['FRONTDESK']} navItems={FRONTDESK_NAV} />}>
           <Route path="/frontdesk/dashboard" element={<WaiterDashboardPage />} />
           <Route path="/frontdesk/tables" element={<WaiterTablesPage />} />
-          <Route path="/frontdesk/orders" element={<WaiterOrdersPage />} />
+          <Route path="/frontdesk/orders" element={<AdminOrdersPage />} />
           <Route path="/frontdesk/billing" element={<AdminBillingPage />} />
           <Route path="/frontdesk/menu" element={<WaiterMenuPage />} />
           <Route path="/frontdesk/inventory" element={<AdminInventoryPage />} />
           <Route path="/frontdesk/expenses" element={<AdminExpensesPage />} />
           <Route
             path="/frontdesk/notifications"
-            element={
-              <div className="flex flex-col gap-4">
-                <h1 className="text-2xl font-semibold">Notifications</h1>
-                <NotificationsList />
-              </div>
-            }
+            element={<NotificationsPage />}
           />
         </Route>
 
@@ -142,12 +142,7 @@ function App() {
           <Route path="/chef/completed" element={<ChefCompletedPage />} />
           <Route
             path="/chef/notifications"
-            element={
-              <div className="flex flex-col gap-4">
-                <h1 className="text-2xl font-semibold">Notifications</h1>
-                <NotificationsList />
-              </div>
-            }
+            element={<NotificationsPage />}
           />
         </Route>
 

@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { DateRangeFilter } from '@/components/common/DateRangeFilter'
 import { EmptyState } from '@/components/common/EmptyState'
+import { PageHeader } from '@/components/common/PageHeader'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { useDateRangeFilter } from '@/hooks/useDateRangeFilter'
 import { formatNPR } from '@/lib/currency'
@@ -169,10 +170,7 @@ export function AdminExpensesPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Expenses</h1>
-        <ExpenseFormDialog onSaved={refresh} trigger={<Button>New expense</Button>} />
-      </div>
+      <PageHeader title="Expenses" actions={<ExpenseFormDialog onSaved={refresh} trigger={<Button>New expense</Button>} />} />
 
       <DateRangeFilter value={dateFilter} />
 

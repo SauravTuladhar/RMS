@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { CheckCircle2, Clock, UtensilsCrossed, XCircle } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -13,6 +14,7 @@ import { MenuBrowser } from '@/features/waiter/MenuBrowser'
 import { useOrderCart } from '@/features/waiter/useOrderCart'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
+import { playNotificationSound } from '@/lib/notificationSound'
 import {
   getCustomerOrderRequestStatus,
   resolveTableByQr,
@@ -35,6 +37,15 @@ function OrderStatusView({
   })
 
   const result = statusQuery.data
+  const prevStatusRef = useRef<string | undefined>(undefined)
+
+  useEffect(() => {
+    const status = result?.status
+    if (status && status !== 'PENDING' && prevStatusRef.current === 'PENDING') {
+      playNotificationSound()
+    }
+    if (status) prevStatusRef.current = status
+  }, [result?.status])
 
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-4 p-6 text-center">
@@ -42,6 +53,9 @@ function OrderStatusView({
 
       {result?.status === 'PENDING' && (
         <>
+          <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <Clock className="size-6" />
+          </div>
           <h1 className="text-xl font-semibold">Sent to your waiter</h1>
           <p className="text-muted-foreground text-sm">
             Your order request is waiting for approval. This page will update automatically.
@@ -51,6 +65,9 @@ function OrderStatusView({
 
       {result?.status === 'APPROVED' && (
         <>
+          <div className="flex size-12 items-center justify-center rounded-full bg-success/10 text-success">
+            <CheckCircle2 className="size-6" />
+          </div>
           <h1 className="text-xl font-semibold">Order approved!</h1>
           <p className="text-muted-foreground text-sm">Your order is on its way to the kitchen.</p>
           {result.order_status && <StatusBadge status={result.order_status} />}
@@ -59,6 +76,9 @@ function OrderStatusView({
 
       {result?.status === 'REJECTED' && (
         <>
+          <div className="flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+            <XCircle className="size-6" />
+          </div>
           <h1 className="text-xl font-semibold">Order not accepted</h1>
           <p className="text-muted-foreground text-sm">
             {result.rejection_reason || 'Please ask a staff member for help.'}
@@ -150,9 +170,14 @@ export function CustomerOrderPage() {
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-4 p-4 pb-28">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">{table.restaurant_name}</h1>
-        <p className="text-muted-foreground text-sm">Table {table.table_number} · Order from your phone</p>
+      <div className="flex items-center gap-3">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+          <UtensilsCrossed className="size-5" />
+        </div>
+        <div className="flex flex-col gap-0.5">
+          <h1 className="text-xl font-semibold">{table.restaurant_name}</h1>
+          <p className="text-muted-foreground text-sm">Table {table.table_number} · Order from your phone</p>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

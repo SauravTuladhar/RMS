@@ -1,6 +1,10 @@
-import { UtensilsCrossed } from 'lucide-react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { Bell, MoreHorizontal, UtensilsCrossed } from 'lucide-react'
+import { useState } from 'react'
+import type { ComponentType } from 'react'
+import { Link, NavLink, Outlet } from 'react-router-dom'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,11 +13,14 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Separator } from '@/components/ui/separator'
 import { useAuth } from '@/features/auth/useAuth'
+import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { cn } from '@/lib/utils'
+import { listNotifications } from '@/services/notifications'
 
 export interface NavItem {
   label: string
   to: string
+  icon?: ComponentType<{ className?: string }>
 }
 
 function initialsFor(fullName: string | undefined) {
@@ -26,55 +33,143 @@ function initialsFor(fullName: string | undefined) {
     .join('')
 }
 
+function useUnreadNotificationCount(enabled: boolean) {
+  const restaurantId = useRestaurantId()
+  const { profile } = useAuth()
+  const { data } = useQuery({
+    queryKey: ['notifications-unread', restaurantId, profile?.id],
+    queryFn: () => listNotifications(restaurantId, profile!.id, profile!.role),
+    enabled: enabled && !!profile,
+    refetchInterval: 30_000,
+  })
+  return data?.filter((n) => !n.is_read).length ?? 0
+}
+
+function NavLinkItem({ item, onClick }: { item: NavItem; onClick?: () => void }) {
+  const Icon = item.icon
+  return (
+    <NavLink
+      to={item.to}
+      onClick={onClick}
+      className={({ isActive }) =>
+        cn(
+          'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+          isActive && 'bg-sidebar-accent text-sidebar-accent-foreground',
+        )
+      }
+    >
+      {Icon && <Icon className="size-4 shrink-0" />}
+      {item.label}
+    </NavLink>
+  )
+}
+
 export function DashboardShell({ navItems }: { navItems: NavItem[] }) {
   const { profile, signOut } = useAuth()
+  const [moreOpen, setMoreOpen] = useState(false)
+
+  const notificationsItem = navItems.find((item) => item.label === 'Notifications')
+  const unreadCount = useUnreadNotificationCount(!!notificationsItem)
+
+  const primaryItems = navItems.slice(0, navItems.length > 4 ? 3 : 4)
+  const moreItems = navItems.length > 4 ? navItems.slice(3) : []
 
   return (
     <div className="flex min-h-screen">
-      <aside className="hidden w-56 flex-col border-r p-4 sm:flex">
+      <aside className="hidden w-60 flex-col border-r border-sidebar-border bg-sidebar p-4 sm:flex">
         <div className="mb-6 flex items-center gap-2 px-2">
-          <UtensilsCrossed className="size-5" />
-          <span className="font-semibold">RMS</span>
+          <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <UtensilsCrossed className="size-4.5" />
+          </div>
+          <span className="font-heading text-base font-semibold text-sidebar-foreground">RMS</span>
         </div>
         <nav className="flex flex-col gap-1">
           {navItems.map((item) => (
+            <NavLinkItem key={item.to} item={item} />
+          ))}
+        </nav>
+      </aside>
+
+      <div className="flex min-h-screen flex-1 flex-col">
+        <header className="flex items-center justify-between px-4 py-3">
+          <span className="text-muted-foreground text-sm font-medium">{profile?.role}</span>
+          <div className="flex items-center gap-1">
+            {notificationsItem && (
+              <Link
+                to={notificationsItem.to}
+                className="hover:bg-muted relative flex size-9 items-center justify-center rounded-lg"
+              >
+                <Bell className="size-4.5" />
+                {unreadCount > 0 && (
+                  <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary" />
+                )}
+                <span className="sr-only">Notifications</span>
+              </Link>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button className="hover:bg-muted flex items-center gap-2 rounded-lg px-2 py-1" type="button">
+                  <Avatar size="sm">
+                    <AvatarFallback>{initialsFor(profile?.full_name)}</AvatarFallback>
+                  </Avatar>
+                  <span className="text-sm font-medium">{profile?.full_name}</span>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => void signOut()}>Sign out</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </header>
+        <Separator />
+        <main className="flex-1 p-6 pb-24 sm:pb-6">
+          <Outlet />
+        </main>
+      </div>
+
+      <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-sidebar-border bg-sidebar pb-[env(safe-area-inset-bottom)] sm:hidden">
+        {primaryItems.map((item) => {
+          const Icon = item.icon
+          return (
             <NavLink
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
                 cn(
-                  'text-muted-foreground hover:bg-muted hover:text-foreground rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors',
-                  isActive && 'bg-muted text-foreground',
+                  'flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium text-sidebar-foreground/70',
+                  isActive && 'text-sidebar-accent-foreground',
                 )
               }
             >
+              {Icon && <Icon className="size-5" />}
               {item.label}
             </NavLink>
-          ))}
-        </nav>
-      </aside>
-      <div className="flex min-h-screen flex-1 flex-col">
-        <header className="flex items-center justify-between px-4 py-3">
-          <span className="text-muted-foreground text-sm font-medium">{profile?.role}</span>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button className="hover:bg-muted flex items-center gap-2 rounded-lg px-2 py-1" type="button">
-                <Avatar size="sm">
-                  <AvatarFallback>{initialsFor(profile?.full_name)}</AvatarFallback>
-                </Avatar>
-                <span className="text-sm font-medium">{profile?.full_name}</span>
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => void signOut()}>Sign out</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </header>
-        <Separator />
-        <main className="flex-1 p-6">
-          <Outlet />
-        </main>
-      </div>
+          )
+        })}
+        {moreItems.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setMoreOpen(true)}
+            className="flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium text-sidebar-foreground/70"
+          >
+            <MoreHorizontal className="size-5" />
+            More
+          </button>
+        )}
+      </nav>
+
+      <Dialog open={moreOpen} onOpenChange={setMoreOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Menu</DialogTitle>
+          </DialogHeader>
+          <nav className="flex flex-col gap-1">
+            {moreItems.map((item) => (
+              <NavLinkItem key={item.to} item={item} onClick={() => setMoreOpen(false)} />
+            ))}
+          </nav>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

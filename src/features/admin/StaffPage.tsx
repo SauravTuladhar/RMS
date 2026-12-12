@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { EmptyState } from '@/components/common/EmptyState'
+import { PageHeader } from '@/components/common/PageHeader'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
@@ -210,10 +211,7 @@ export function AdminStaffPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Staff</h1>
-        <AddStaffDialog onSaved={refresh} />
-      </div>
+      <PageHeader title="Staff" actions={<AddStaffDialog onSaved={refresh} />} />
 
       {staffQuery.isLoading && (
         <div className="flex flex-col gap-2">

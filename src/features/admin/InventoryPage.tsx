@@ -14,6 +14,7 @@ import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { EmptyState } from '@/components/common/EmptyState'
+import { PageHeader } from '@/components/common/PageHeader'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { formatNPR } from '@/lib/currency'
 import { getErrorMessage } from '@/lib/errorMessage'
@@ -555,7 +556,7 @@ function RecipesTab() {
 export function AdminInventoryPage() {
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Inventory</h1>
+      <PageHeader title="Inventory" />
       <Tabs defaultValue="ingredients">
         <TabsList>
           <TabsTrigger value="ingredients">Ingredients</TabsTrigger>

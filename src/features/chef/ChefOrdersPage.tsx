@@ -7,11 +7,14 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/common/EmptyState'
+import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
+import { useMutedSound } from '@/hooks/useMutedSound'
 import { useRealtimeTable } from '@/hooks/useRealtimeTable'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
+import { playNotificationSound } from '@/lib/notificationSound'
 import { cn } from '@/lib/utils'
 import { listKitchenOrders, updateOrderItemStatus, type Order, type OrderItem } from '@/services/orders'
 import { listStaff } from '@/services/staff'
@@ -35,25 +38,6 @@ const NEXT_LABEL: Record<string, string> = {
   NEW: 'Accept',
   ACCEPTED: 'Start preparing',
   PREPARING: 'Mark ready',
-}
-
-function playBeep() {
-  try {
-    const AudioCtx = window.AudioContext
-    const ctx = new AudioCtx()
-    const oscillator = ctx.createOscillator()
-    const gain = ctx.createGain()
-    oscillator.type = 'sine'
-    oscillator.frequency.value = 880
-    gain.gain.value = 0.15
-    oscillator.connect(gain)
-    gain.connect(ctx.destination)
-    oscillator.start()
-    oscillator.stop(ctx.currentTime + 0.25)
-    oscillator.onended = () => void ctx.close()
-  } catch {
-    // Audio not available (e.g. no user gesture yet) -- silently skip.
-  }
 }
 
 function elapsedMinutes(createdAt: string, now: number) {
@@ -128,13 +112,7 @@ export function ChefOrdersPage() {
   const restaurantId = useRestaurantId()
   const queryClient = useQueryClient()
   const [filter, setFilter] = useState<OrderItem['status'] | 'ALL'>('ALL')
-  const [muted, setMuted] = useState(() => {
-    try {
-      return localStorage.getItem('chef-kds-muted') === '1'
-    } catch {
-      return false
-    }
-  })
+  const { muted, toggleMuted } = useMutedSound('chef-kds-muted')
   const [now, setNow] = useState(() => Date.now())
   const seenOrderIds = useRef<Set<string> | null>(null)
 
@@ -168,22 +146,10 @@ export function ChefOrdersPage() {
     const currentIds = new Set(ordersQuery.data.map((o) => o.id))
     if (seenOrderIds.current) {
       const hasNew = [...currentIds].some((id) => !seenOrderIds.current!.has(id))
-      if (hasNew && !muted) playBeep()
+      if (hasNew && !muted) playNotificationSound()
     }
     seenOrderIds.current = currentIds
   }, [ordersQuery.data, muted])
-
-  function toggleMuted() {
-    setMuted((prev) => {
-      const next = !prev
-      try {
-        localStorage.setItem('chef-kds-muted', next ? '1' : '0')
-      } catch {
-        // per-viewer convenience only
-      }
-      return next
-    })
-  }
 
   async function handleUpdateItem(itemId: string, status: OrderItem['status']) {
     try {
@@ -215,18 +181,20 @@ export function ChefOrdersPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Kitchen orders</h1>
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={toggleMuted}
-          title={muted ? 'Unmute alerts' : 'Mute alerts'}
-          aria-label={muted ? 'Unmute alerts' : 'Mute alerts'}
-        >
-          {muted ? <VolumeX /> : <Volume2 />}
-        </Button>
-      </div>
+      <PageHeader
+        title="Kitchen orders"
+        actions={
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={toggleMuted}
+            title={muted ? 'Unmute alerts' : 'Mute alerts'}
+            aria-label={muted ? 'Unmute alerts' : 'Mute alerts'}
+          >
+            {muted ? <VolumeX /> : <Volume2 />}
+          </Button>
+        }
+      />
 
       <div className="flex flex-wrap gap-2">
         {FILTERS.map((f) => (

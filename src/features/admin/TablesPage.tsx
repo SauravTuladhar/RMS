@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { EmptyState } from '@/components/common/EmptyState'
+import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { getErrorMessage } from '@/lib/errorMessage'
@@ -336,27 +337,29 @@ export function AdminTablesPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Tables</h1>
-        <div className="flex items-center gap-2">
-          <div className="flex items-center rounded-lg border p-0.5">
-            <Button variant={view === 'grid' ? 'secondary' : 'ghost'} size="icon-sm" onClick={() => setView('grid')} type="button" aria-label="Grid view">
-              <Grid2x2 />
-            </Button>
-            <Button variant={view === 'list' ? 'secondary' : 'ghost'} size="icon-sm" onClick={() => setView('list')} type="button" aria-label="List view">
-              <LayoutList />
-            </Button>
-          </div>
-          <TableFormDialog
-            onSaved={refresh}
-            trigger={
-              <Button>
-                <Plus /> New table
+      <PageHeader
+        title="Tables"
+        actions={
+          <>
+            <div className="flex items-center rounded-lg border p-0.5">
+              <Button variant={view === 'grid' ? 'secondary' : 'ghost'} size="icon-sm" onClick={() => setView('grid')} type="button" aria-label="Grid view">
+                <Grid2x2 />
               </Button>
-            }
-          />
-        </div>
-      </div>
+              <Button variant={view === 'list' ? 'secondary' : 'ghost'} size="icon-sm" onClick={() => setView('list')} type="button" aria-label="List view">
+                <LayoutList />
+              </Button>
+            </div>
+            <TableFormDialog
+              onSaved={refresh}
+              trigger={
+                <Button>
+                  <Plus /> New table
+                </Button>
+              }
+            />
+          </>
+        }
+      />
 
       {tablesQuery.isLoading && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -377,7 +380,7 @@ export function AdminTablesPage() {
       {tablesQuery.data && tablesQuery.data.length > 0 && view === 'grid' && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {tablesQuery.data.map((table) => (
-            <Card key={table.id}>
+            <Card key={table.id} className="shadow-soft-hover">
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <CardTitle>{table.table_number}</CardTitle>

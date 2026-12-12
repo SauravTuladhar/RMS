@@ -19,6 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { EmptyState } from '@/components/common/EmptyState'
+import { PageHeader } from '@/components/common/PageHeader'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { supabase } from '@/integrations/supabase/client'
 import { formatNPR } from '@/lib/currency'
@@ -472,19 +473,21 @@ export function AdminMenuPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Menu</h1>
-        <ItemFormDialog
-          categories={categories}
-          defaultCategoryId={effectiveCategory}
-          onSaved={refresh}
-          trigger={
-            <Button>
-              <Plus /> New item
-            </Button>
-          }
-        />
-      </div>
+      <PageHeader
+        title="Menu"
+        actions={
+          <ItemFormDialog
+            categories={categories}
+            defaultCategoryId={effectiveCategory}
+            onSaved={refresh}
+            trigger={
+              <Button>
+                <Plus /> New item
+              </Button>
+            }
+          />
+        }
+      />
 
       <Tabs value={effectiveCategory} onValueChange={setActiveCategory}>
         <TabsList className="h-auto flex-wrap">
@@ -500,7 +503,7 @@ export function AdminMenuPage() {
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {itemsInCategory.map((item) => (
-                <Card key={item.id}>
+                <Card key={item.id} className="shadow-soft-hover">
                   <CardHeader>
                     <div className="flex items-center justify-between gap-2">
                       <CardTitle className="text-base">{item.name}</CardTitle>

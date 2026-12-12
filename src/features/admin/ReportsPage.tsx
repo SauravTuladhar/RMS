@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DateRangeFilter } from '@/components/common/DateRangeFilter'
 import { EmptyState } from '@/components/common/EmptyState'
+import { PageHeader } from '@/components/common/PageHeader'
 import { useDateRangeFilter } from '@/hooks/useDateRangeFilter'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { downloadCsv } from '@/lib/csv'
@@ -321,10 +322,7 @@ export function AdminReportsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Reports</h1>
-        <DateRangeFilter value={dateFilter} />
-      </div>
+      <PageHeader title="Reports" actions={<DateRangeFilter value={dateFilter} />} />
 
       <Tabs defaultValue="sales">
         <TabsList>

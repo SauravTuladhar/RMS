@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { ChefHat, LayoutGrid, Users, Utensils, type LucideIcon } from 'lucide-react'
+import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/common/EmptyState'
+import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { useAuth } from '@/features/auth/useAuth'
 import { useRealtimeTable } from '@/hooks/useRealtimeTable'
@@ -10,6 +12,22 @@ import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { formatNPR } from '@/lib/currency'
 import { listActiveOrdersForWaiter } from '@/services/orders'
 import { listTables } from '@/services/tables'
+
+function StatCard({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
+  return (
+    <Card className="shadow-soft-hover">
+      <CardContent className="flex items-center gap-3">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <Icon className="size-5" />
+        </div>
+        <div className="flex flex-col">
+          <span className="text-muted-foreground text-xs">{label}</span>
+          <span className="text-xl font-semibold">{value}</span>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
 
 export function WaiterDashboardPage() {
   const restaurantId = useRestaurantId()
@@ -53,36 +71,16 @@ export function WaiterDashboardPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Welcome back, {profile?.full_name?.split(' ')[0] ?? 'there'}</h1>
-        <p className="text-muted-foreground text-sm">Here's what's happening on the floor right now.</p>
-      </div>
+      <PageHeader
+        title={`Welcome back, ${profile?.full_name?.split(' ')[0] ?? 'there'}`}
+        description="Here's what's happening on the floor right now."
+      />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-normal text-muted-foreground">Available tables</CardTitle>
-          </CardHeader>
-          <CardContent className="text-2xl font-semibold">{availableCount}</CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-normal text-muted-foreground">Occupied tables</CardTitle>
-          </CardHeader>
-          <CardContent className="text-2xl font-semibold">{occupiedCount}</CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-normal text-muted-foreground">Being prepared</CardTitle>
-          </CardHeader>
-          <CardContent className="text-2xl font-semibold">{preparingOrders.length}</CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-normal text-muted-foreground">Ready to serve</CardTitle>
-          </CardHeader>
-          <CardContent className="text-2xl font-semibold">{readyOrders.length}</CardContent>
-        </Card>
+        <StatCard icon={LayoutGrid} label="Available tables" value={String(availableCount)} />
+        <StatCard icon={Users} label="Occupied tables" value={String(occupiedCount)} />
+        <StatCard icon={ChefHat} label="Being prepared" value={String(preparingOrders.length)} />
+        <StatCard icon={Utensils} label="Ready to serve" value={String(readyOrders.length)} />
       </div>
 
       <div className="flex flex-col gap-2">
