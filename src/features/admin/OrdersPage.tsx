@@ -21,7 +21,9 @@ import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { formatNPR } from '@/lib/currency'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
+import { listDiscounts } from '@/services/billing'
 import {
+  applyDiscount,
   cancelOrder,
   getOrderWithItems,
   listHeldOrders,
@@ -45,6 +47,7 @@ const STATUSES: Order['order_status'][] = [
 ]
 const TYPES: Order['order_type'][] = ['DINE_IN', 'TAKEAWAY', 'DELIVERY']
 const TERMINAL_STATUSES: Order['order_status'][] = ['COMPLETED', 'CANCELLED', 'WRITTEN_OFF']
+const DISCOUNT_LOCKED_STATUSES: Order['order_status'][] = ['BILL_REQUESTED', 'COMPLETED', 'CANCELLED', 'WRITTEN_OFF']
 
 function ForceCloseOrderDialog({ orderId, onDone }: { orderId: string; onDone: () => void }) {
   const [open, setOpen] = useState(false)
@@ -227,6 +230,8 @@ function OrderDetailDialog({
   onOpenChange: (open: boolean) => void
   onChanged: () => void
 }) {
+  const restaurantId = useRestaurantId()
+  const [discountChoice, setDiscountChoice] = useState<string | null>(null)
   const detailQuery = useQuery({
     queryKey: ['orderDetail', order.id],
     queryFn: () => getOrderWithItems(order.id),
@@ -237,6 +242,23 @@ function OrderDetailDialog({
     queryFn: () => listOrderStatusHistory(order.id),
     enabled: open,
   })
+  const discountsQuery = useQuery({
+    queryKey: ['discounts', restaurantId],
+    queryFn: () => listDiscounts(restaurantId),
+    enabled: open,
+  })
+
+  async function handleApplyDiscount() {
+    try {
+      await applyDiscount(order.id, discountChoice || null)
+      toast.success(discountChoice ? 'Discount applied' : 'Discount removed')
+      onChanged()
+      void detailQuery.refetch()
+    } catch (error) {
+      logClientError('OrdersPage.handleApplyDiscount', error)
+      toast.error(getErrorMessage(error, 'Could not apply discount'))
+    }
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -276,23 +298,23 @@ function OrderDetailDialog({
             <div className="flex flex-col gap-1 text-sm">
               <div className="flex justify-between">
                 <span>Subtotal</span>
-                <span>{formatNPR(order.subtotal)}</span>
+                <span>{formatNPR(detailQuery.data.subtotal)}</span>
               </div>
               <div className="flex justify-between">
                 <span>Discount</span>
-                <span>-{formatNPR(order.discount_amount)}</span>
+                <span>-{formatNPR(detailQuery.data.discount_amount)}</span>
               </div>
               <div className="flex justify-between">
                 <span>Service charge</span>
-                <span>{formatNPR(order.service_charge)}</span>
+                <span>{formatNPR(detailQuery.data.service_charge)}</span>
               </div>
               <div className="flex justify-between">
                 <span>Tax</span>
-                <span>{formatNPR(order.tax_amount)}</span>
+                <span>{formatNPR(detailQuery.data.tax_amount)}</span>
               </div>
               <div className="flex justify-between font-medium">
                 <span>Total</span>
-                <span>{formatNPR(order.total_amount)}</span>
+                <span>{formatNPR(detailQuery.data.total_amount)}</span>
               </div>
             </div>
 
@@ -325,6 +347,29 @@ function OrderDetailDialog({
                   ))}
                 </div>
               </>
+            )}
+
+            {!DISCOUNT_LOCKED_STATUSES.includes(order.order_status) && (
+              <div className="flex items-center gap-2">
+                <Select value={discountChoice ?? ''} onValueChange={(v) => setDiscountChoice(v || null)}>
+                  <SelectTrigger className="flex-1">
+                    <SelectValue placeholder="No discount" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">No discount</SelectItem>
+                    {(discountsQuery.data ?? [])
+                      .filter((d) => d.is_active)
+                      .map((d) => (
+                        <SelectItem key={d.id} value={d.id}>
+                          {d.name}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+                <Button variant="outline" size="sm" onClick={handleApplyDiscount}>
+                  Apply
+                </Button>
+              </div>
             )}
 
             {canManage && !TERMINAL_STATUSES.includes(order.order_status) && (
