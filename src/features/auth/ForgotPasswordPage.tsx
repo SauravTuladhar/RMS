@@ -2,15 +2,16 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router-dom'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { supabase } from '@/integrations/supabase/client'
+import { getErrorMessage } from '@/lib/errorMessage'
 import { AuthLayout } from './AuthLayout'
 import { forgotPasswordSchema, type ForgotPasswordFormValues } from './schemas'
 
 export function ForgotPasswordPage() {
-  const [serverError, setServerError] = useState<string | null>(null)
   const [isSent, setIsSent] = useState(false)
 
   const {
@@ -20,12 +21,11 @@ export function ForgotPasswordPage() {
   } = useForm<ForgotPasswordFormValues>({ resolver: zodResolver(forgotPasswordSchema) })
 
   async function onSubmit(values: ForgotPasswordFormValues) {
-    setServerError(null)
     const { error } = await supabase.auth.resetPasswordForEmail(values.email, {
       redirectTo: `${window.location.origin}/reset-password`,
     })
     if (error) {
-      setServerError(error.message)
+      toast.error(getErrorMessage(error, 'Unable to send reset link'))
       return
     }
     setIsSent(true)
@@ -52,7 +52,6 @@ export function ForgotPasswordPage() {
           <Input id="email" type="email" autoComplete="email" {...register('email')} />
           {errors.email && <p className="text-destructive text-sm">{errors.email.message}</p>}
         </div>
-        {serverError && <p className="text-destructive text-sm">{serverError}</p>}
         <Button type="submit" disabled={isSubmitting} className="w-full">
           {isSubmitting ? 'Sending…' : 'Send reset link'}
         </Button>

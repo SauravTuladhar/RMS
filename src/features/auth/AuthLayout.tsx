@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { UtensilsCrossed } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { getPublicHotelInfo } from '@/services/publicBooking'
 
 export function AuthLayout({
@@ -17,7 +18,11 @@ export function AuthLayout({
   const logoUrl = hotelInfoQuery.data?.logo_url
 
   return (
-    <main className="bg-muted flex min-h-screen flex-col items-center justify-center gap-6 p-4">
+    <main className="relative flex min-h-screen flex-col items-center justify-center gap-6 overflow-hidden bg-background p-4">
+      <div className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-b from-primary/10 via-background to-background" />
+      <div className="fixed top-4 right-4">
+        <ThemeToggle />
+      </div>
       <div className="flex items-center gap-2.5">
         {logoUrl ? (
           <img src={logoUrl} alt="" className="size-9 shrink-0 rounded-lg object-cover" />

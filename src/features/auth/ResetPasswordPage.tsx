@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -7,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { supabase } from '@/integrations/supabase/client'
+import { getErrorMessage } from '@/lib/errorMessage'
 import { AuthLayout } from './AuthLayout'
 import { resetPasswordSchema, type ResetPasswordFormValues } from './schemas'
 import { useAuth } from './useAuth'
@@ -21,7 +21,6 @@ import { useAuth } from './useAuth'
 export function ResetPasswordPage() {
   const { user, isLoading } = useAuth()
   const navigate = useNavigate()
-  const [serverError, setServerError] = useState<string | null>(null)
 
   const {
     register,
@@ -30,10 +29,9 @@ export function ResetPasswordPage() {
   } = useForm<ResetPasswordFormValues>({ resolver: zodResolver(resetPasswordSchema) })
 
   async function onSubmit(values: ResetPasswordFormValues) {
-    setServerError(null)
     const { error } = await supabase.auth.updateUser({ password: values.password })
     if (error) {
-      setServerError(error.message)
+      toast.error(getErrorMessage(error, 'Unable to update password'))
       return
     }
     toast.success('Password updated')
@@ -73,7 +71,6 @@ export function ResetPasswordPage() {
             <p className="text-destructive text-sm">{errors.confirmPassword.message}</p>
           )}
         </div>
-        {serverError && <p className="text-destructive text-sm">{serverError}</p>}
         <Button type="submit" disabled={isSubmitting} className="w-full">
           {isSubmitting ? 'Updating…' : 'Update password'}
         </Button>

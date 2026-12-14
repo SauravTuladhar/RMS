@@ -1,28 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { Bell, CheckCircle2, ChefHat, ClipboardList, Flame, type LucideIcon } from 'lucide-react'
-import { Card, CardContent } from '@/components/ui/card'
+import { Bell, CheckCircle2, ChefHat, ClipboardList, Flame } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PageHeader } from '@/components/common/PageHeader'
+import { StatCard } from '@/components/common/StatCard'
 import { useAuth } from '@/features/auth/useAuth'
 import { useRealtimeTable } from '@/hooks/useRealtimeTable'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { listCompletedKitchenOrders, listKitchenOrders } from '@/services/orders'
-
-function StatCard({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
-  return (
-    <Card className="shadow-soft-hover">
-      <CardContent className="flex items-center gap-3">
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <Icon className="size-5" />
-        </div>
-        <div className="flex flex-col">
-          <span className="text-muted-foreground text-xs">{label}</span>
-          <span className="text-xl font-semibold">{value}</span>
-        </div>
-      </CardContent>
-    </Card>
-  )
-}
 
 export function ChefDashboardPage() {
   const restaurantId = useRestaurantId()

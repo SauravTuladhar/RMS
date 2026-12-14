@@ -749,7 +749,7 @@ export function ServiceTablesPage() {
           {tables.map((table) => {
             const pendingRequests = pendingRequestsByTableId.get(table.id) ?? []
             return (
-              <Card key={table.id} className="shadow-soft-hover cursor-pointer transition-colors hover:border-primary" onClick={() => setSelectedTable(table)}>
+              <Card key={table.id} className="cursor-pointer transition-colors hover:border-primary" onClick={() => setSelectedTable(table)}>
                 <CardHeader>
                   <div className="flex items-center justify-between">
                     <CardTitle>{table.table_number}</CardTitle>

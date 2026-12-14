@@ -12,7 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Separator } from '@/components/ui/separator'
+import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { useAuth } from '@/features/auth/useAuth'
 import { useNotificationSound } from '@/hooks/useNotificationSound'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
@@ -44,8 +44,9 @@ function NavLinkItem({ item, onClick }: { item: NavItem; onClick?: () => void })
       onClick={onClick}
       className={({ isActive }) =>
         cn(
-          'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-          isActive && 'bg-sidebar-accent text-sidebar-accent-foreground',
+          'relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+          isActive &&
+            'bg-sidebar-accent text-sidebar-accent-foreground before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded-full before:bg-sidebar-primary',
         )
       }
     >
@@ -90,9 +91,10 @@ export function DashboardShell({ navItems }: { navItems: NavItem[] }) {
       </aside>
 
       <div className="flex min-h-screen flex-1 flex-col">
-        <header className="flex items-center justify-between px-4 py-3">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border/60 bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80">
           <span className="text-muted-foreground text-sm font-medium">{roleLabel(profile?.role)}</span>
           <div className="flex items-center gap-1">
+            <ThemeToggle className="size-9" />
             {notificationsItem && (
               <>
                 <Button variant="ghost" size="icon" className="size-9" onClick={toggleMuted}>
@@ -101,7 +103,7 @@ export function DashboardShell({ navItems }: { navItems: NavItem[] }) {
                 </Button>
                 <Link
                   to={notificationsItem.to}
-                  className="hover:bg-muted relative flex size-9 items-center justify-center rounded-lg"
+                  className="hover:bg-muted relative flex size-9 items-center justify-center rounded-lg transition-colors"
                 >
                   <Bell className="size-4.5" />
                   {unreadCount > 0 && (
@@ -126,13 +128,12 @@ export function DashboardShell({ navItems }: { navItems: NavItem[] }) {
             </DropdownMenu>
           </div>
         </header>
-        <Separator />
         <main className="flex-1 p-6 pb-24 sm:pb-6">
           <Outlet />
         </main>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-sidebar-border bg-sidebar pb-[env(safe-area-inset-bottom)] sm:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-sidebar-border bg-sidebar pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_8px_-2px_rgb(0_0_0/0.08)] sm:hidden">
         {primaryItems.map((item) => {
           const Icon = item.icon
           return (
@@ -141,8 +142,8 @@ export function DashboardShell({ navItems }: { navItems: NavItem[] }) {
               to={item.to}
               className={({ isActive }) =>
                 cn(
-                  'flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium text-sidebar-foreground/70',
-                  isActive && 'text-sidebar-accent-foreground',
+                  'flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium text-sidebar-foreground/70 transition-colors duration-150',
+                  isActive && 'text-primary',
                 )
               }
             >

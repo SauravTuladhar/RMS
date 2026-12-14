@@ -11,12 +11,11 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
 import { useDateRangeFilter } from '@/hooks/useDateRangeFilter'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
+import { CHART_COLORS } from '@/lib/chartColors'
 import { downloadCsv } from '@/lib/csv'
 import { formatNPR } from '@/lib/currency'
 import { downloadXlsx } from '@/lib/excel'
 import { getOrdersReport, getPaymentReport, getProductReport, getSalesReport, getStaffReport } from '@/services/reports'
-
-const CHART_COLORS = ['#6366f1', '#22c55e', '#f59e0b', '#ef4444', '#06b6d4', '#8b5cf6']
 
 function StatCard({ label, value }: { label: string; value: string }) {
   return (

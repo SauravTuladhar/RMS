@@ -380,7 +380,7 @@ export function AdminTablesPage() {
       {tablesQuery.data && tablesQuery.data.length > 0 && view === 'grid' && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {tablesQuery.data.map((table) => (
-            <Card key={table.id} className="shadow-soft-hover">
+            <Card key={table.id}>
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <CardTitle>{table.table_number}</CardTitle>

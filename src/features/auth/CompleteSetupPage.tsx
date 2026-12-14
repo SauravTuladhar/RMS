@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { supabase } from '@/integrations/supabase/client'
+import { getErrorMessage } from '@/lib/errorMessage'
 import { AuthLayout } from './AuthLayout'
 import { useAuth } from './useAuth'
 
@@ -29,7 +30,6 @@ export function CompleteSetupPage() {
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [serverError, setServerError] = useState<string | null>(null)
   const [isAutoRunning, setIsAutoRunning] = useState(true)
   const attempted = useRef(false)
 
@@ -50,7 +50,7 @@ export function CompleteSetupPage() {
       p_phone: phone ?? null,
     })
     if (error) {
-      setServerError(error.message)
+      toast.error(getErrorMessage(error, 'Unable to create restaurant'))
       return
     }
     await queryClient.invalidateQueries({ queryKey: ['profile', user?.id] })
@@ -96,7 +96,6 @@ export function CompleteSetupPage() {
           <Input id="fullName" {...register('fullName')} />
           {errors.fullName && <p className="text-destructive text-sm">{errors.fullName.message}</p>}
         </div>
-        {serverError && <p className="text-destructive text-sm">{serverError}</p>}
         <Button type="submit" disabled={isSubmitting} className="w-full">
           {isSubmitting ? 'Creating…' : 'Create restaurant'}
         </Button>

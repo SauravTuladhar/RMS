@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { ChefHat, LayoutGrid, Users, Utensils, type LucideIcon } from 'lucide-react'
+import { ChefHat, LayoutGrid, Users, Utensils } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
+import { StatCard } from '@/components/common/StatCard'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { useAuth } from '@/features/auth/useAuth'
 import { useRealtimeTable } from '@/hooks/useRealtimeTable'
@@ -12,22 +13,6 @@ import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { formatNPR } from '@/lib/currency'
 import { listActiveOrdersForWaiter } from '@/services/orders'
 import { listTables } from '@/services/tables'
-
-function StatCard({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
-  return (
-    <Card className="shadow-soft-hover">
-      <CardContent className="flex items-center gap-3">
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <Icon className="size-5" />
-        </div>
-        <div className="flex flex-col">
-          <span className="text-muted-foreground text-xs">{label}</span>
-          <span className="text-xl font-semibold">{value}</span>
-        </div>
-      </CardContent>
-    </Card>
-  )
-}
 
 export function ServiceDashboardPage() {
   const restaurantId = useRestaurantId()

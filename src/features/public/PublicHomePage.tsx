@@ -14,7 +14,7 @@ function roomTypeLabel(room: PublicRoom): string {
 
 function RoomTeaserCard({ room }: { room: PublicRoom }) {
   return (
-    <Card className="shadow-soft-hover">
+    <Card>
       <div className="flex h-36 items-center justify-center bg-gradient-to-br from-primary/15 to-muted text-primary">
         <BedDouble className="size-10" />
       </div>

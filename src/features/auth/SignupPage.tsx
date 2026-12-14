@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -7,12 +6,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { supabase } from '@/integrations/supabase/client'
+import { getErrorMessage } from '@/lib/errorMessage'
 import { AuthLayout } from './AuthLayout'
 import { signupSchema, type SignupFormValues } from './schemas'
 
 export function SignupPage() {
   const navigate = useNavigate()
-  const [serverError, setServerError] = useState<string | null>(null)
 
   const {
     register,
@@ -21,8 +20,6 @@ export function SignupPage() {
   } = useForm<SignupFormValues>({ resolver: zodResolver(signupSchema) })
 
   async function onSubmit(values: SignupFormValues) {
-    setServerError(null)
-
     const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
       email: values.email,
       password: values.password,
@@ -39,7 +36,7 @@ export function SignupPage() {
       },
     })
     if (signUpError) {
-      setServerError(signUpError.message)
+      toast.error(getErrorMessage(signUpError, 'Unable to create account'))
       return
     }
     if (!signUpData.session) {
@@ -54,7 +51,7 @@ export function SignupPage() {
       p_phone: values.phone || null,
     })
     if (rpcError) {
-      setServerError(rpcError.message)
+      toast.error(getErrorMessage(rpcError, 'Unable to create restaurant'))
       return
     }
 
@@ -96,7 +93,6 @@ export function SignupPage() {
             <p className="text-destructive text-sm">{errors.confirmPassword.message}</p>
           )}
         </div>
-        {serverError && <p className="text-destructive text-sm">{serverError}</p>}
         <Button type="submit" disabled={isSubmitting} className="w-full">
           {isSubmitting ? 'Creating…' : 'Create restaurant'}
         </Button>

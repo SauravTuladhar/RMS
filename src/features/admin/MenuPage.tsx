@@ -503,7 +503,7 @@ export function AdminMenuPage() {
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {itemsInCategory.map((item) => (
-                <Card key={item.id} className="shadow-soft-hover">
+                <Card key={item.id}>
                   <CardHeader>
                     <div className="flex items-center justify-between gap-2">
                       <CardTitle className="text-base">{item.name}</CardTitle>

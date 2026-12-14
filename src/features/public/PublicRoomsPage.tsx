@@ -22,7 +22,7 @@ function amenitiesFor(room: PublicRoom): string[] {
 
 function RoomDetailCard({ room }: { room: PublicRoom }) {
   return (
-    <Card className="shadow-soft-hover overflow-hidden">
+    <Card className="overflow-hidden">
       <div className="flex h-48 items-center justify-center bg-gradient-to-br from-primary/15 to-muted text-primary">
         <BedDouble className="size-14" />
       </div>

@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -7,13 +6,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { supabase } from '@/integrations/supabase/client'
+import { getErrorMessage } from '@/lib/errorMessage'
 import { AuthLayout } from './AuthLayout'
 import { loginSchema, type LoginFormValues } from './schemas'
 
 export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const [serverError, setServerError] = useState<string | null>(null)
 
   const {
     register,
@@ -22,10 +21,9 @@ export function LoginPage() {
   } = useForm<LoginFormValues>({ resolver: zodResolver(loginSchema) })
 
   async function onSubmit(values: LoginFormValues) {
-    setServerError(null)
     const { error } = await supabase.auth.signInWithPassword(values)
     if (error) {
-      setServerError(error.message)
+      toast.error(getErrorMessage(error, 'Unable to sign in'))
       return
     }
     toast.success('Signed in')
@@ -51,7 +49,6 @@ export function LoginPage() {
           <Input id="password" type="password" autoComplete="current-password" {...register('password')} />
           {errors.password && <p className="text-destructive text-sm">{errors.password.message}</p>}
         </div>
-        {serverError && <p className="text-destructive text-sm">{serverError}</p>}
         <Button type="submit" disabled={isSubmitting} className="w-full">
           {isSubmitting ? 'Signing in…' : 'Sign in'}
         </Button>
