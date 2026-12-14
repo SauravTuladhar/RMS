@@ -17,15 +17,15 @@ import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
 import { createStaffLogin, listStaff, updateStaff, type Staff } from '@/services/staff'
 
-const ROLES = ['OWNER', 'ADMIN', 'WAITER', 'FRONTDESK', 'CHEF', 'HOTELDESK'] as const
-const CREATABLE_ROLES = ['ADMIN', 'WAITER', 'FRONTDESK', 'CHEF', 'HOTELDESK'] as const
+const ROLES = ['OWNER', 'ADMIN', 'SERVICE', 'RESTRODESK', 'CHEF', 'HOTELDESK'] as const
+const CREATABLE_ROLES = ['ADMIN', 'SERVICE', 'RESTRODESK', 'CHEF', 'HOTELDESK'] as const
 
 function AddStaffDialog({ onSaved }: { onSaved: () => void }) {
   const [open, setOpen] = useState(false)
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
-  const [role, setRole] = useState<(typeof CREATABLE_ROLES)[number]>('WAITER')
+  const [role, setRole] = useState<(typeof CREATABLE_ROLES)[number]>('SERVICE')
   const [submitting, setSubmitting] = useState(false)
   const [createdCredentials, setCreatedCredentials] = useState<{ email: string; tempPassword: string } | null>(null)
 
@@ -33,7 +33,7 @@ function AddStaffDialog({ onSaved }: { onSaved: () => void }) {
     setFullName('')
     setEmail('')
     setPhone('')
-    setRole('WAITER')
+    setRole('SERVICE')
     setCreatedCredentials(null)
   }
 

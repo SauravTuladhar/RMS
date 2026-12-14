@@ -1,8 +1,8 @@
 import { lazy, Suspense } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { Skeleton } from '@/components/ui/skeleton'
 import { RequireGuest, RequireNoProfileYet, RootRedirect } from '@/routes/guards'
-import { ADMIN_NAV, CHEF_NAV, FRONTDESK_NAV, HOTELDESK_NAV, WAITER_NAV } from '@/routes/navItems'
+import { ADMIN_NAV, CHEF_NAV, HOTELDESK_NAV, RESTRODESK_NAV, SERVICE_NAV } from '@/routes/navItems'
 import { RoleLayout } from '@/routes/RoleLayout'
 import { NotificationsList } from '@/components/common/NotificationsList'
 import { PageHeader } from '@/components/common/PageHeader'
@@ -34,10 +34,10 @@ const AdminSettingsPage = lazy(() => import('@/features/admin/SettingsPage').the
 const AdminStaffPage = lazy(() => import('@/features/admin/StaffPage').then((m) => ({ default: m.AdminStaffPage })))
 const AdminTablesPage = lazy(() => import('@/features/admin/TablesPage').then((m) => ({ default: m.AdminTablesPage })))
 
-const WaiterDashboardPage = lazy(() => import('@/features/waiter/WaiterDashboardPage').then((m) => ({ default: m.WaiterDashboardPage })))
-const WaiterMenuPage = lazy(() => import('@/features/waiter/WaiterMenuPage').then((m) => ({ default: m.WaiterMenuPage })))
-const WaiterOrdersPage = lazy(() => import('@/features/waiter/WaiterOrdersPage').then((m) => ({ default: m.WaiterOrdersPage })))
-const WaiterTablesPage = lazy(() => import('@/features/waiter/WaiterTablesPage').then((m) => ({ default: m.WaiterTablesPage })))
+const ServiceDashboardPage = lazy(() => import('@/features/service/ServiceDashboardPage').then((m) => ({ default: m.ServiceDashboardPage })))
+const ServiceMenuPage = lazy(() => import('@/features/service/ServiceMenuPage').then((m) => ({ default: m.ServiceMenuPage })))
+const ServiceOrdersPage = lazy(() => import('@/features/service/ServiceOrdersPage').then((m) => ({ default: m.ServiceOrdersPage })))
+const ServiceTablesPage = lazy(() => import('@/features/service/ServiceTablesPage').then((m) => ({ default: m.ServiceTablesPage })))
 
 const ChefDashboardPage = lazy(() => import('@/features/chef/ChefDashboardPage').then((m) => ({ default: m.ChefDashboardPage })))
 const ChefOrdersPage = lazy(() => import('@/features/chef/ChefOrdersPage').then((m) => ({ default: m.ChefOrdersPage })))
@@ -126,30 +126,45 @@ function App() {
           <Route path="/admin/hotel/bookings" element={<HotelBookingsPage />} />
         </Route>
 
-        <Route element={<RoleLayout roles={['WAITER']} navItems={WAITER_NAV} />}>
-          <Route path="/waiter/dashboard" element={<WaiterDashboardPage />} />
-          <Route path="/waiter/tables" element={<WaiterTablesPage />} />
-          <Route path="/waiter/orders" element={<WaiterOrdersPage />} />
-          <Route path="/waiter/menu" element={<WaiterMenuPage />} />
+        <Route element={<RoleLayout roles={['SERVICE']} navItems={SERVICE_NAV} />}>
+          <Route path="/service/dashboard" element={<ServiceDashboardPage />} />
+          <Route path="/service/tables" element={<ServiceTablesPage />} />
+          <Route path="/service/orders" element={<ServiceOrdersPage />} />
+          <Route path="/service/menu" element={<ServiceMenuPage />} />
           <Route
-            path="/waiter/notifications"
+            path="/service/notifications"
             element={<NotificationsPage />}
           />
         </Route>
 
-        <Route element={<RoleLayout roles={['FRONTDESK']} navItems={FRONTDESK_NAV} />}>
-          <Route path="/frontdesk/dashboard" element={<WaiterDashboardPage />} />
-          <Route path="/frontdesk/tables" element={<WaiterTablesPage />} />
-          <Route path="/frontdesk/orders" element={<AdminOrdersPage />} />
-          <Route path="/frontdesk/billing" element={<AdminBillingPage />} />
-          <Route path="/frontdesk/menu" element={<WaiterMenuPage />} />
-          <Route path="/frontdesk/inventory" element={<AdminInventoryPage />} />
-          <Route path="/frontdesk/expenses" element={<AdminExpensesPage />} />
+        <Route element={<RoleLayout roles={['RESTRODESK']} navItems={RESTRODESK_NAV} />}>
+          <Route path="/restrodesk/dashboard" element={<ServiceDashboardPage />} />
+          <Route path="/restrodesk/tables" element={<ServiceTablesPage />} />
+          <Route path="/restrodesk/orders" element={<AdminOrdersPage />} />
+          <Route path="/restrodesk/billing" element={<AdminBillingPage />} />
+          <Route path="/restrodesk/menu" element={<ServiceMenuPage />} />
+          <Route path="/restrodesk/inventory" element={<AdminInventoryPage />} />
+          <Route path="/restrodesk/expenses" element={<AdminExpensesPage />} />
           <Route
-            path="/frontdesk/notifications"
+            path="/restrodesk/notifications"
             element={<NotificationsPage />}
           />
         </Route>
+
+        {/* Backward-compat redirects for the old /waiter/* and /frontdesk/* URLs */}
+        <Route path="/waiter/dashboard" element={<Navigate to="/service/dashboard" replace />} />
+        <Route path="/waiter/tables" element={<Navigate to="/service/tables" replace />} />
+        <Route path="/waiter/orders" element={<Navigate to="/service/orders" replace />} />
+        <Route path="/waiter/menu" element={<Navigate to="/service/menu" replace />} />
+        <Route path="/waiter/notifications" element={<Navigate to="/service/notifications" replace />} />
+        <Route path="/frontdesk/dashboard" element={<Navigate to="/restrodesk/dashboard" replace />} />
+        <Route path="/frontdesk/tables" element={<Navigate to="/restrodesk/tables" replace />} />
+        <Route path="/frontdesk/orders" element={<Navigate to="/restrodesk/orders" replace />} />
+        <Route path="/frontdesk/billing" element={<Navigate to="/restrodesk/billing" replace />} />
+        <Route path="/frontdesk/menu" element={<Navigate to="/restrodesk/menu" replace />} />
+        <Route path="/frontdesk/inventory" element={<Navigate to="/restrodesk/inventory" replace />} />
+        <Route path="/frontdesk/expenses" element={<Navigate to="/restrodesk/expenses" replace />} />
+        <Route path="/frontdesk/notifications" element={<Navigate to="/restrodesk/notifications" replace />} />
 
         <Route element={<RoleLayout roles={['CHEF']} navItems={CHEF_NAV} />}>
           <Route path="/chef/dashboard" element={<ChefDashboardPage />} />

@@ -181,7 +181,7 @@ export function AdminDashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Sales by waiter</CardTitle>
+            <CardTitle className="text-base">Sales by service staff</CardTitle>
           </CardHeader>
           <CardContent className="h-56">
             {(staffReportQuery.data?.waiters.length ?? 0) === 0 ? (

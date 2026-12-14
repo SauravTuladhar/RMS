@@ -273,7 +273,7 @@ function OrderDetailDialog({
           <div className="flex flex-col gap-4">
             <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-sm">
               <span>
-                {tableNumber ?? 'No table'} · {waiterName ?? 'Unknown waiter'} · {order.customer_name ?? 'Walk-in'}
+                {tableNumber ?? 'No table'} · {waiterName ?? 'Unknown service staff'} · {order.customer_name ?? 'Walk-in'}
               </span>
               <StatusBadge status={order.order_status} />
             </div>
@@ -515,7 +515,7 @@ export function AdminOrdersPage() {
                     {order.table_id && <span className="text-muted-foreground ml-2 text-xs">{tableNumberById.get(order.table_id)}</span>}
                   </span>
                   <span className="text-muted-foreground text-xs">
-                    {order.waiter_id ? waiterNameById.get(order.waiter_id) ?? 'Unknown waiter' : '—'} ·{' '}
+                    {order.waiter_id ? waiterNameById.get(order.waiter_id) ?? 'Unknown service staff' : '—'} ·{' '}
                     {format(new Date(order.created_at), 'MMM d, h:mm a')}
                   </span>
                 </div>

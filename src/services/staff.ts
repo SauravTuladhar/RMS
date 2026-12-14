@@ -27,7 +27,7 @@ export async function createStaffLogin(input: {
   fullName: string
   email: string
   phone: string | null
-  role: 'ADMIN' | 'WAITER' | 'FRONTDESK' | 'CHEF' | 'HOTELDESK'
+  role: 'ADMIN' | 'SERVICE' | 'RESTRODESK' | 'CHEF' | 'HOTELDESK'
 }) {
   const { data, error } = await supabase.functions.invoke<{ id: string; email: string; temp_password: string }>(
     'create-staff',

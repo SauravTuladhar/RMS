@@ -5,7 +5,7 @@
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
-export type AppRole = 'OWNER' | 'ADMIN' | 'WAITER' | 'CHEF' | 'FRONTDESK' | 'HOTELDESK'
+export type AppRole = 'OWNER' | 'ADMIN' | 'SERVICE' | 'CHEF' | 'RESTRODESK' | 'HOTELDESK'
 export type OrderType = 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY'
 export type OrderStatus =
   | 'OPEN'

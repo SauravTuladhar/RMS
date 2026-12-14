@@ -203,7 +203,7 @@ function StaffTab({ range }: { range: { from: Date; to: Date } }) {
 
   if (waiters.length === 0) return <EmptyState title="No completed orders in this range" />
 
-  const exportHeaders = ['Waiter', 'Orders', 'Sales']
+  const exportHeaders = ['Service', 'Orders', 'Sales']
   const exportRows = waiters.map((w) => [w.name, w.orders, w.sales])
 
   return (
@@ -218,7 +218,7 @@ function StaffTab({ range }: { range: { from: Date; to: Date } }) {
       </div>
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Sales by waiter</CardTitle>
+          <CardTitle className="text-base">Sales by service staff</CardTitle>
         </CardHeader>
         <CardContent className="h-64">
           <ResponsiveContainer width="100%" height="100%">
@@ -235,7 +235,7 @@ function StaffTab({ range }: { range: { from: Date; to: Date } }) {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Waiter</TableHead>
+            <TableHead>Service</TableHead>
             <TableHead>Orders</TableHead>
             <TableHead>Sales</TableHead>
           </TableRow>

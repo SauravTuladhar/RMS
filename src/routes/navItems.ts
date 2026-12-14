@@ -34,23 +34,23 @@ export const ADMIN_NAV: NavItem[] = [
   { label: 'Notifications', to: '/admin/notifications', icon: Bell },
 ]
 
-export const WAITER_NAV: NavItem[] = [
-  { label: 'Dashboard', to: '/waiter/dashboard', icon: LayoutDashboard },
-  { label: 'Tables', to: '/waiter/tables', icon: LayoutGrid },
-  { label: 'Orders', to: '/waiter/orders', icon: ClipboardList },
-  { label: 'Menu', to: '/waiter/menu', icon: Utensils },
-  { label: 'Notifications', to: '/waiter/notifications', icon: Bell },
+export const SERVICE_NAV: NavItem[] = [
+  { label: 'Dashboard', to: '/service/dashboard', icon: LayoutDashboard },
+  { label: 'Tables', to: '/service/tables', icon: LayoutGrid },
+  { label: 'Orders', to: '/service/orders', icon: ClipboardList },
+  { label: 'Menu', to: '/service/menu', icon: Utensils },
+  { label: 'Notifications', to: '/service/notifications', icon: Bell },
 ]
 
-export const FRONTDESK_NAV: NavItem[] = [
-  { label: 'Dashboard', to: '/frontdesk/dashboard', icon: LayoutDashboard },
-  { label: 'Tables', to: '/frontdesk/tables', icon: LayoutGrid },
-  { label: 'Orders', to: '/frontdesk/orders', icon: ClipboardList },
-  { label: 'Billing', to: '/frontdesk/billing', icon: Receipt },
-  { label: 'Menu', to: '/frontdesk/menu', icon: Utensils },
-  { label: 'Inventory', to: '/frontdesk/inventory', icon: Boxes },
-  { label: 'Expenses', to: '/frontdesk/expenses', icon: Wallet },
-  { label: 'Notifications', to: '/frontdesk/notifications', icon: Bell },
+export const RESTRODESK_NAV: NavItem[] = [
+  { label: 'Dashboard', to: '/restrodesk/dashboard', icon: LayoutDashboard },
+  { label: 'Tables', to: '/restrodesk/tables', icon: LayoutGrid },
+  { label: 'Orders', to: '/restrodesk/orders', icon: ClipboardList },
+  { label: 'Billing', to: '/restrodesk/billing', icon: Receipt },
+  { label: 'Menu', to: '/restrodesk/menu', icon: Utensils },
+  { label: 'Inventory', to: '/restrodesk/inventory', icon: Boxes },
+  { label: 'Expenses', to: '/restrodesk/expenses', icon: Wallet },
+  { label: 'Notifications', to: '/restrodesk/notifications', icon: Bell },
 ]
 
 export const CHEF_NAV: NavItem[] = [

@@ -68,7 +68,7 @@ function OrderCard({
           <span className={cn('text-sm font-medium', isLate ? 'text-destructive' : 'text-muted-foreground')}>{minutes}m</span>
         </div>
         <div className="text-muted-foreground flex items-center justify-between text-xs">
-          <span>{waiterName ?? 'Unknown waiter'}</span>
+          <span>{waiterName ?? 'Unknown service staff'}</span>
           <span>{format(new Date(order.created_at), 'h:mm a')}</span>
         </div>
       </CardHeader>

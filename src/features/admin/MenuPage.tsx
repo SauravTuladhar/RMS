@@ -549,7 +549,7 @@ export function AdminMenuPage() {
                           </Button>
                         }
                         title={`Archive ${item.name}?`}
-                        description="Archived items are hidden from the menu and waiter ordering screen."
+                        description="Archived items are hidden from the menu and service ordering screen."
                         confirmLabel="Archive"
                         variant="destructive"
                         onConfirm={() => handleArchive(item.id)}

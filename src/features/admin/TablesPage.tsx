@@ -412,7 +412,7 @@ export function AdminTablesPage() {
                   <ConfirmDialog
                     trigger={<Button variant="ghost" size="sm">Archive</Button>}
                     title={`Archive ${table.table_number}?`}
-                    description="Archived tables are hidden from waiters and admin views."
+                    description="Archived tables are hidden from service staff and admin views."
                     confirmLabel="Archive"
                     variant="destructive"
                     onConfirm={() => handleArchive(table.id)}

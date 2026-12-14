@@ -63,17 +63,17 @@ async function login(page: Page, email: string, password: string) {
   await page.getByRole('button', { name: 'Sign in' }).click()
   // A fresh browser context hits the dev server cold (no cached modules), so the
   // post-login redirect chain (/ -> profile fetch -> role dashboard) can take a while.
-  await page.waitForURL(/\/(admin|waiter|frontdesk|chef)\/dashboard/, { timeout: 30_000 })
+  await page.waitForURL(/\/(admin|service|restrodesk|chef)\/dashboard/, { timeout: 30_000 })
 }
 
-test('RMS live flow: QR link, staff creation, customer order, FRONTDESK clear-table', async ({ browser }) => {
+test('RMS live flow: QR link, staff creation, customer order, RESTRODESK clear-table', async ({ browser }) => {
   test.skip(
     !OWNER_EMAIL || !OWNER_PASSWORD,
     'Set E2E_OWNER_EMAIL and E2E_OWNER_PASSWORD (see test/README.md) to run this suite.',
   )
 
   const runId = Date.now().toString(36)
-  const staffEmail = `e2e-frontdesk-${runId}@example.test`
+  const staffEmail = `e2e-restrodesk-${runId}@example.test`
   let staffTempPassword = ''
   let staffProfileId: string | null = null
   let tableNumber = ''
@@ -134,13 +134,13 @@ test('RMS live flow: QR link, staff creation, customer order, FRONTDESK clear-ta
       await ownerPage.keyboard.press('Escape')
     })
 
-    await test.step('admin: create a FRONTDESK staff login', async () => {
+    await test.step('admin: create a RESTRODESK staff login', async () => {
       await ownerPage.goto('/admin/staff')
       await ownerPage.getByRole('button', { name: 'Add staff' }).click()
-      await ownerPage.locator('#new_full_name').fill('E2E Frontdesk Tester')
+      await ownerPage.locator('#new_full_name').fill('E2E RestroDesk Tester')
       await ownerPage.locator('#new_email').fill(staffEmail)
       await ownerPage.getByRole('combobox').first().click()
-      await ownerPage.getByRole('option', { name: 'FRONTDESK', exact: true }).click()
+      await ownerPage.getByRole('option', { name: 'RESTRODESK', exact: true }).click()
       await ownerPage.getByRole('button', { name: 'Create login' }).click()
       const code = ownerPage.locator('code')
       await expect(code).toBeVisible({ timeout: 15_000 })
@@ -149,14 +149,14 @@ test('RMS live flow: QR link, staff creation, customer order, FRONTDESK clear-ta
       await ownerPage.getByRole('button', { name: 'Done' }).click()
     })
 
-    await test.step('new staff profile exists with the FRONTDESK role', async () => {
+    await test.step('new staff profile exists with the RESTRODESK role', async () => {
       const { data, error } = await withTimeout(
         ownerClient.from('profiles').select('id, role').eq('email', staffEmail).single(),
         15_000,
         'fetch new staff profile',
       )
       if (error) throw error
-      expect(data.role).toBe('FRONTDESK')
+      expect(data.role).toBe('RESTRODESK')
       staffProfileId = data.id
     })
 
@@ -172,8 +172,8 @@ test('RMS live flow: QR link, staff creation, customer order, FRONTDESK clear-ta
       await firstItem.click()
       await customerPage.getByRole('button', { name: /^Add to order/ }).click()
       await customerPage.getByRole('button', { name: 'Cart' }).click()
-      await customerPage.getByRole('button', { name: 'Send order to waiter' }).click()
-      await expect(customerPage.getByText('Sent to your waiter')).toBeVisible({ timeout: 15_000 })
+      await customerPage.getByRole('button', { name: 'Send order to service staff' }).click()
+      await expect(customerPage.getByText('Sent to your service staff')).toBeVisible({ timeout: 15_000 })
 
       await customerContext.close()
       customerContext = null
@@ -194,11 +194,11 @@ test('RMS live flow: QR link, staff creation, customer order, FRONTDESK clear-ta
       requestId = req.id
     })
 
-    await test.step('FRONTDESK logs in, reviews, and approves the request', async () => {
+    await test.step('RESTRODESK logs in, reviews, and approves the request', async () => {
       staffContext = await browser.newContext()
       const staffPage = await staffContext.newPage()
       await login(staffPage, staffEmail, staffTempPassword)
-      await staffPage.goto('/frontdesk/tables')
+      await staffPage.goto('/restrodesk/tables')
       const card = tableCard(staffPage, tableNumber)
       await card.getByRole('button', { name: /Review order/ }).click()
       await staffPage.getByRole('dialog').getByRole('button', { name: 'Approve' }).first().click()
@@ -219,11 +219,11 @@ test('RMS live flow: QR link, staff creation, customer order, FRONTDESK clear-ta
           ),
         (res) => res.data?.status === 'APPROVED',
         20_000,
-        `request ${requestId} should be APPROVED after the FRONTDESK approve click`,
+        `request ${requestId} should be APPROVED after the RESTRODESK approve click`,
       )
     })
 
-    await test.step('FRONTDESK cannot clear the table while its order is unsettled (expected)', async () => {
+    await test.step('RESTRODESK cannot clear the table while its order is unsettled (expected)', async () => {
       const staffPage = staffContext!.pages()[0]
       await staffPage.reload()
       const card = tableCard(staffPage, tableNumber)
@@ -233,9 +233,9 @@ test('RMS live flow: QR link, staff creation, customer order, FRONTDESK clear-ta
 
     await test.step('back office: settle the bill in full (request bill -> invoice -> payment)', async () => {
       // Deliberately NOT force_close_order: that RPC also resets the table straight to
-      // AVAILABLE, which would short-circuit the very thing under test -- FRONTDESK
+      // AVAILABLE, which would short-circuit the very thing under test -- RESTRODESK
       // clicking "Clear". record_payment marks the order COMPLETED without touching
-      // the table, which is what leaves a real "Clear" for FRONTDESK to do.
+      // the table, which is what leaves a real "Clear" for RESTRODESK to do.
       const { data: orders, error } = await withTimeout(
         ownerClient
           .from('orders')
@@ -276,7 +276,7 @@ test('RMS live flow: QR link, staff creation, customer order, FRONTDESK clear-ta
       if (paymentErr) throw paymentErr
     })
 
-    await test.step('FRONTDESK can now clear the table (the originally-reported bug)', async () => {
+    await test.step('RESTRODESK can now clear the table (the originally-reported bug)', async () => {
       const staffPage = staffContext!.pages()[0]
       await staffPage.reload()
       const card = tableCard(staffPage, tableNumber)

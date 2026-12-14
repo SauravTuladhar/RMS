@@ -13,9 +13,9 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
-import { CartDrawer } from '@/features/waiter/CartDrawer'
-import { MenuBrowser } from '@/features/waiter/MenuBrowser'
-import { useOrderCart } from '@/features/waiter/useOrderCart'
+import { CartDrawer } from '@/features/service/CartDrawer'
+import { MenuBrowser } from '@/features/service/MenuBrowser'
+import { useOrderCart } from '@/features/service/useOrderCart'
 import { formatNPR } from '@/lib/currency'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
@@ -73,7 +73,7 @@ function NewOrderDialog({
       onOpenChange(false)
       onCreated()
     } catch (error) {
-      logClientError('WaiterTablesPage.handleSubmit', error)
+      logClientError('ServiceTablesPage.handleSubmit', error)
       toast.error(getErrorMessage(error, 'Could not create order'))
     } finally {
       setSubmitting(false)
@@ -153,7 +153,7 @@ function AddBatchDialog({
       onOpenChange(false)
       onAdded()
     } catch (error) {
-      logClientError('WaiterTablesPage.handleSubmit', error)
+      logClientError('ServiceTablesPage.handleSubmit', error)
       toast.error(getErrorMessage(error, 'Could not add items'))
     } finally {
       setSubmitting(false)
@@ -207,7 +207,7 @@ function HoldOrderDialog({ orderId, onDone }: { orderId: string; onDone: () => v
       setOpen(false)
       onDone()
     } catch (error) {
-      logClientError('WaiterTablesPage.handleSubmit', error)
+      logClientError('ServiceTablesPage.handleSubmit', error)
       toast.error(getErrorMessage(error, 'Could not hold order'))
     } finally {
       setSubmitting(false)
@@ -270,7 +270,7 @@ function MergeIntoTableDialog({
       setOpen(false)
       onDone()
     } catch (error) {
-      logClientError('WaiterTablesPage.handleSubmit', error)
+      logClientError('ServiceTablesPage.handleSubmit', error)
       toast.error(getErrorMessage(error, 'Could not merge tables'))
     } finally {
       setSubmitting(false)
@@ -382,7 +382,7 @@ function ReviewCustomerRequestDialog({
       toast.success('Order approved and sent to the kitchen')
       onDone()
     } catch (error) {
-      logClientError('WaiterTablesPage.handleApprove', error)
+      logClientError('ServiceTablesPage.handleApprove', error)
       toast.error(getErrorMessage(error, 'Could not approve order'))
     } finally {
       setSubmittingId(null)
@@ -402,7 +402,7 @@ function ReviewCustomerRequestDialog({
       setReason('')
       onDone()
     } catch (error) {
-      logClientError('WaiterTablesPage.handleReject', error)
+      logClientError('ServiceTablesPage.handleReject', error)
       toast.error(getErrorMessage(error, 'Could not reject request'))
     } finally {
       setSubmittingId(null)
@@ -531,7 +531,7 @@ function TableOrderDialog({
       toast.success(discountChoice ? 'Discount applied' : 'Discount removed')
       refresh()
     } catch (error) {
-      logClientError('WaiterTablesPage.handleApplyDiscount', error)
+      logClientError('ServiceTablesPage.handleApplyDiscount', error)
       toast.error(getErrorMessage(error, 'Could not apply discount'))
     }
   }
@@ -541,7 +541,7 @@ function TableOrderDialog({
       await updateOrderItemStatus(itemId, 'SERVED')
       refresh()
     } catch (error) {
-      logClientError('WaiterTablesPage.handleMarkServed', error)
+      logClientError('ServiceTablesPage.handleMarkServed', error)
       toast.error(getErrorMessage(error, 'Could not update item'))
     }
   }
@@ -553,7 +553,7 @@ function TableOrderDialog({
       toast.success('Bill requested')
       refresh()
     } catch (error) {
-      logClientError('WaiterTablesPage.handleRequestBill', error)
+      logClientError('ServiceTablesPage.handleRequestBill', error)
       toast.error(getErrorMessage(error, 'Could not request bill'))
     }
   }
@@ -565,7 +565,7 @@ function TableOrderDialog({
       onOpenChange(false)
       onChanged()
     } catch (error) {
-      logClientError('WaiterTablesPage.handleClearTable', error)
+      logClientError('ServiceTablesPage.handleClearTable', error)
       toast.error(getErrorMessage(error, 'Could not clear table'))
     }
   }
@@ -668,7 +668,7 @@ function TableOrderDialog({
   )
 }
 
-export function WaiterTablesPage() {
+export function ServiceTablesPage() {
   const restaurantId = useRestaurantId()
   const queryClient = useQueryClient()
   const [selectedTable, setSelectedTable] = useState<RestaurantTable | null>(null)
@@ -717,7 +717,7 @@ export function WaiterTablesPage() {
       toast.success(`${table.table_number} cleared`)
       refresh()
     } catch (error) {
-      logClientError('WaiterTablesPage.handleClearTable', error)
+      logClientError('ServiceTablesPage.handleClearTable', error)
       toast.error(getErrorMessage(error, 'Could not clear table'))
     }
   }

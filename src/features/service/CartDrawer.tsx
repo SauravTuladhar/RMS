@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/common/EmptyState'
 import { formatNPR } from '@/lib/currency'
-import type { useOrderCart } from '@/features/waiter/useOrderCart'
+import type { useOrderCart } from '@/features/service/useOrderCart'
 
 export function CartDrawer({
   cart,

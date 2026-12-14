@@ -13,7 +13,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { EmptyState } from '@/components/common/EmptyState'
 import { formatNPR } from '@/lib/currency'
 import { listCategories, listMenuItemsWithOptions, type MenuItemWithOptions } from '@/services/menu'
-import type { CartLine } from '@/features/waiter/useOrderCart'
+import type { CartLine } from '@/features/service/useOrderCart'
 
 function ItemConfigDialog({
   item,

@@ -5,10 +5,10 @@ export function roleHome(role: AppRole) {
     case 'OWNER':
     case 'ADMIN':
       return '/admin/dashboard'
-    case 'WAITER':
-      return '/waiter/dashboard'
-    case 'FRONTDESK':
-      return '/frontdesk/dashboard'
+    case 'SERVICE':
+      return '/service/dashboard'
+    case 'RESTRODESK':
+      return '/restrodesk/dashboard'
     case 'CHEF':
       return '/chef/dashboard'
     case 'HOTELDESK':

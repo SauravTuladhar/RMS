@@ -13,7 +13,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
-const CREATABLE_ROLES = ['ADMIN', 'WAITER', 'FRONTDESK', 'CHEF', 'HOTELDESK']
+const CREATABLE_ROLES = ['ADMIN', 'SERVICE', 'RESTRODESK', 'CHEF', 'HOTELDESK']
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {

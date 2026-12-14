@@ -1,8 +1,8 @@
 import { PageHeader } from '@/components/common/PageHeader'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
-import { MenuBrowser } from '@/features/waiter/MenuBrowser'
+import { MenuBrowser } from '@/features/service/MenuBrowser'
 
-export function WaiterMenuPage() {
+export function ServiceMenuPage() {
   const restaurantId = useRestaurantId()
   return (
     <div className="flex flex-col gap-4">

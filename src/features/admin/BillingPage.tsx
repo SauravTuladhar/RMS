@@ -266,7 +266,7 @@ function InvoiceDetailDialog({ invoiceId, trigger }: { invoiceId: string; trigge
 
             <div className="text-muted-foreground text-sm">
               <div>Table: {detailQuery.data.invoice.table_number_snapshot ?? '—'}</div>
-              <div>Waiter: {detailQuery.data.invoice.waiter_name_snapshot ?? '—'}</div>
+              <div>Service: {detailQuery.data.invoice.waiter_name_snapshot ?? '—'}</div>
               <div>Customer: {detailQuery.data.invoice.customer_name_snapshot ?? 'Walk-in'}</div>
             </div>
 

@@ -45,7 +45,7 @@ function ResumeHeldOrderDialog({
       setOpen(false)
       onDone()
     } catch (error) {
-      logClientError('WaiterOrdersPage.handleSubmit', error)
+      logClientError('ServiceOrdersPage.handleSubmit', error)
       toast.error(getErrorMessage(error, 'Could not resume order'))
     } finally {
       setSubmitting(false)
@@ -86,7 +86,7 @@ function ResumeHeldOrderDialog({
   )
 }
 
-export function WaiterOrdersPage() {
+export function ServiceOrdersPage() {
   const restaurantId = useRestaurantId()
   const { profile } = useAuth()
   const waiterId = profile!.id
@@ -119,7 +119,7 @@ export function WaiterOrdersPage() {
       await updateOrderItemStatus(itemId, 'SERVED')
       refresh()
     } catch (error) {
-      logClientError('WaiterOrdersPage.handleMarkServed', error)
+      logClientError('ServiceOrdersPage.handleMarkServed', error)
       toast.error(getErrorMessage(error, 'Could not update item'))
     }
   }
@@ -130,7 +130,7 @@ export function WaiterOrdersPage() {
       toast.success('Bill requested')
       refresh()
     } catch (error) {
-      logClientError('WaiterOrdersPage.handleRequestBill', error)
+      logClientError('ServiceOrdersPage.handleRequestBill', error)
       toast.error(getErrorMessage(error, 'Could not request bill'))
     }
   }

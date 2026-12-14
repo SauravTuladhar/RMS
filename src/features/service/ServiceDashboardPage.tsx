@@ -29,7 +29,7 @@ function StatCard({ icon: Icon, label, value }: { icon: LucideIcon; label: strin
   )
 }
 
-export function WaiterDashboardPage() {
+export function ServiceDashboardPage() {
   const restaurantId = useRestaurantId()
   const { profile } = useAuth()
   const waiterId = profile!.id

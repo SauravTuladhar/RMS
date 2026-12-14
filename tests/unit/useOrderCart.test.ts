@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { useOrderCart } from '@/features/waiter/useOrderCart'
+import { useOrderCart } from '@/features/service/useOrderCart'
 
 function baseLine(overrides: Partial<Parameters<ReturnType<typeof useOrderCart>['addLine']>[0]> = {}) {
   return {

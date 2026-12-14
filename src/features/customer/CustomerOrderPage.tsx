@@ -9,9 +9,9 @@ import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/common/EmptyState'
 import { StatusBadge } from '@/components/common/StatusBadge'
-import { CartDrawer } from '@/features/waiter/CartDrawer'
-import { MenuBrowser } from '@/features/waiter/MenuBrowser'
-import { useOrderCart } from '@/features/waiter/useOrderCart'
+import { CartDrawer } from '@/features/service/CartDrawer'
+import { MenuBrowser } from '@/features/service/MenuBrowser'
+import { useOrderCart } from '@/features/service/useOrderCart'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
 import { playNotificationSound } from '@/lib/notificationSound'
@@ -56,7 +56,7 @@ function OrderStatusView({
           <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
             <Clock className="size-6" />
           </div>
-          <h1 className="text-xl font-semibold">Sent to your waiter</h1>
+          <h1 className="text-xl font-semibold">Sent to your service staff</h1>
           <p className="text-muted-foreground text-sm">
             Your order request is waiting for approval. This page will update automatically.
           </p>
@@ -204,7 +204,7 @@ export function CustomerOrderPage() {
           cart={cart}
           open={cartOpen}
           onOpenChange={setCartOpen}
-          submitLabel="Send order to waiter"
+          submitLabel="Send order to service staff"
           submitting={submitting}
           onSubmit={handleSubmit}
         />
