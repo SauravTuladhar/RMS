@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import { Bell, MoreHorizontal, UtensilsCrossed, Volume2, VolumeX } from 'lucide-react'
 import { useState } from 'react'
 import type { ComponentType } from 'react'
@@ -14,7 +15,10 @@ import {
 import { Separator } from '@/components/ui/separator'
 import { useAuth } from '@/features/auth/useAuth'
 import { useNotificationSound } from '@/hooks/useNotificationSound'
+import { useRestaurantId } from '@/hooks/useRestaurantId'
+import { roleLabel } from '@/lib/roleLabel'
 import { cn } from '@/lib/utils'
+import { getRestaurant } from '@/services/settings'
 
 export interface NavItem {
   label: string
@@ -53,6 +57,8 @@ function NavLinkItem({ item, onClick }: { item: NavItem; onClick?: () => void })
 
 export function DashboardShell({ navItems }: { navItems: NavItem[] }) {
   const { profile, signOut } = useAuth()
+  const restaurantId = useRestaurantId()
+  const restaurantQuery = useQuery({ queryKey: ['restaurant', restaurantId], queryFn: () => getRestaurant(restaurantId) })
   const [moreOpen, setMoreOpen] = useState(false)
 
   const notificationsItem = navItems.find((item) => item.label === 'Notifications')
@@ -65,10 +71,16 @@ export function DashboardShell({ navItems }: { navItems: NavItem[] }) {
     <div className="flex min-h-screen">
       <aside className="hidden w-60 flex-col border-r border-sidebar-border bg-sidebar p-4 sm:flex">
         <div className="mb-6 flex items-center gap-2 px-2">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <UtensilsCrossed className="size-4.5" />
-          </div>
-          <span className="font-heading text-base font-semibold text-sidebar-foreground">RMS</span>
+          {restaurantQuery.data?.logo_url ? (
+            <img src={restaurantQuery.data.logo_url} alt="" className="size-8 shrink-0 rounded-lg object-cover" />
+          ) : (
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <UtensilsCrossed className="size-4.5" />
+            </div>
+          )}
+          <span className="font-heading truncate text-base font-semibold text-sidebar-foreground">
+            {restaurantQuery.data?.name ?? 'RMS'}
+          </span>
         </div>
         <nav className="flex flex-col gap-1">
           {navItems.map((item) => (
@@ -79,7 +91,7 @@ export function DashboardShell({ navItems }: { navItems: NavItem[] }) {
 
       <div className="flex min-h-screen flex-1 flex-col">
         <header className="flex items-center justify-between px-4 py-3">
-          <span className="text-muted-foreground text-sm font-medium">{profile?.role}</span>
+          <span className="text-muted-foreground text-sm font-medium">{roleLabel(profile?.role)}</span>
           <div className="flex items-center gap-1">
             {notificationsItem && (
               <>

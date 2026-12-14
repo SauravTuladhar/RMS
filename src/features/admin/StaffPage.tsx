@@ -15,6 +15,7 @@ import { PageHeader } from '@/components/common/PageHeader'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
+import { roleLabel } from '@/lib/roleLabel'
 import { createStaffLogin, listStaff, updateStaff, type Staff } from '@/services/staff'
 
 const ROLES = ['OWNER', 'ADMIN', 'SERVICE', 'RESTRODESK', 'CHEF', 'HOTELDESK'] as const
@@ -104,7 +105,7 @@ function AddStaffDialog({ onSaved }: { onSaved: () => void }) {
                   <SelectContent>
                     {CREATABLE_ROLES.map((r) => (
                       <SelectItem key={r} value={r}>
-                        {r}
+                        {roleLabel(r)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -175,7 +176,7 @@ function StaffEditDialog({ staff, onSaved }: { staff: Staff; onSaved: () => void
               <SelectContent>
                 {ROLES.map((r) => (
                   <SelectItem key={r} value={r}>
-                    {r}
+                    {roleLabel(r)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -233,7 +234,7 @@ export function AdminStaffPage() {
                   <span className="text-muted-foreground text-xs">{staff.email} {staff.phone ? `· ${staff.phone}` : ''}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge variant="secondary">{staff.role}</Badge>
+                  <Badge variant="secondary">{roleLabel(staff.role)}</Badge>
                   {!staff.is_active && <Badge variant="outline">Inactive</Badge>}
                   <StaffEditDialog staff={staff} onSaved={refresh} />
                 </div>
