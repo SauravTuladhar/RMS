@@ -26,6 +26,11 @@ const VARIANT_BY_STATUS: Record<string, Variant> = {
   PARTIALLY_PAID: 'warning',
   PAID: 'success',
   REFUNDED: 'outline',
+  // room_bookings.status
+  PENDING: 'secondary',
+  CONFIRMED: 'warning',
+  CHECKED_IN: 'success',
+  CHECKED_OUT: 'default',
 }
 
 export function StatusBadge({ status, className }: { status: string; className?: string }) {

@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react'
+import { lazy } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/features/auth/useAuth'
 import { roleHome } from './roleHome'
+
+const PublicHomePage = lazy(() => import('@/features/public/PublicHomePage').then((m) => ({ default: m.PublicHomePage })))
 
 export function LoadingScreen() {
   return (
@@ -34,7 +37,7 @@ export function RequireNoProfileYet({ children }: { children: ReactNode }) {
 export function RootRedirect() {
   const { user, profile, isLoading } = useAuth()
   if (isLoading) return <LoadingScreen />
-  if (!user) return <Navigate to="/login" replace />
+  if (!user) return <PublicHomePage />
   if (!profile) return <Navigate to="/complete-setup" replace />
   return <Navigate to={roleHome(profile.role)} replace />
 }

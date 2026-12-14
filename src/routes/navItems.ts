@@ -1,7 +1,9 @@
 import {
   BarChart3,
+  BedDouble,
   Bell,
   Boxes,
+  CalendarCheck,
   CheckCircle2,
   ClipboardList,
   LayoutDashboard,
@@ -26,6 +28,8 @@ export const ADMIN_NAV: NavItem[] = [
   { label: 'Reports', to: '/admin/reports', icon: BarChart3 },
   { label: 'Inventory', to: '/admin/inventory', icon: Boxes },
   { label: 'Expenses', to: '/admin/expenses', icon: Wallet },
+  { label: 'Hotel Rooms', to: '/admin/hotel/rooms', icon: BedDouble },
+  { label: 'Hotel Bookings', to: '/admin/hotel/bookings', icon: CalendarCheck },
   { label: 'Settings', to: '/admin/settings', icon: Settings },
   { label: 'Notifications', to: '/admin/notifications', icon: Bell },
 ]
@@ -54,4 +58,11 @@ export const CHEF_NAV: NavItem[] = [
   { label: 'Orders', to: '/chef/orders', icon: ClipboardList },
   { label: 'Completed', to: '/chef/completed', icon: CheckCircle2 },
   { label: 'Notifications', to: '/chef/notifications', icon: Bell },
+]
+
+export const HOTELDESK_NAV: NavItem[] = [
+  { label: 'Dashboard', to: '/hoteldesk/dashboard', icon: LayoutDashboard },
+  { label: 'Rooms', to: '/hoteldesk/rooms', icon: BedDouble },
+  { label: 'Bookings', to: '/hoteldesk/bookings', icon: CalendarCheck },
+  { label: 'Notifications', to: '/hoteldesk/notifications', icon: Bell },
 ]

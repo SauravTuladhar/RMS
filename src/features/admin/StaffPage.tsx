@@ -17,8 +17,8 @@ import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
 import { createStaffLogin, listStaff, updateStaff, type Staff } from '@/services/staff'
 
-const ROLES = ['OWNER', 'ADMIN', 'WAITER', 'FRONTDESK', 'CHEF'] as const
-const CREATABLE_ROLES = ['ADMIN', 'WAITER', 'FRONTDESK', 'CHEF'] as const
+const ROLES = ['OWNER', 'ADMIN', 'WAITER', 'FRONTDESK', 'CHEF', 'HOTELDESK'] as const
+const CREATABLE_ROLES = ['ADMIN', 'WAITER', 'FRONTDESK', 'CHEF', 'HOTELDESK'] as const
 
 function AddStaffDialog({ onSaved }: { onSaved: () => void }) {
   const [open, setOpen] = useState(false)

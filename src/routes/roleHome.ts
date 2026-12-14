@@ -11,5 +11,7 @@ export function roleHome(role: AppRole) {
       return '/frontdesk/dashboard'
     case 'CHEF':
       return '/chef/dashboard'
+    case 'HOTELDESK':
+      return '/hoteldesk/dashboard'
   }
 }

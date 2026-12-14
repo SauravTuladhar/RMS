@@ -5,7 +5,7 @@
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
-export type AppRole = 'OWNER' | 'ADMIN' | 'WAITER' | 'CHEF' | 'FRONTDESK'
+export type AppRole = 'OWNER' | 'ADMIN' | 'WAITER' | 'CHEF' | 'FRONTDESK' | 'HOTELDESK'
 export type OrderType = 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY'
 export type OrderStatus =
   | 'OPEN'
@@ -34,12 +34,16 @@ export type ExpenseCategory =
 export type NotificationType =
   | 'NEW_ORDER'
   | 'ORDER_READY'
+  | 'ORDER_SERVED'
   | 'BILL_REQUESTED'
   | 'LOW_STOCK'
   | 'PAYMENT_RECORDED'
   | 'GENERAL'
   | 'CUSTOMER_ORDER_REQUEST'
+  | 'NEW_BOOKING'
 export type CustomerOrderRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
+export type RoomType = 'ROOM_WITH_KITCHEN' | 'ROOM_ONLY'
+export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED'
 
 export type OrderItemAddonSnapshot = {
   name: string
@@ -590,6 +594,7 @@ type NotificationRow = {
   body: string | null
   related_order_id: string | null
   related_table_id: string | null
+  related_booking_id: string | null
   is_read: boolean
   created_at: string
 }
@@ -603,8 +608,117 @@ type NotificationInsert = {
   body?: string | null
   related_order_id?: string | null
   related_table_id?: string | null
+  related_booking_id?: string | null
   is_read?: boolean
   created_at?: string
+}
+
+type RoomRow = {
+  id: string
+  restaurant_id: string
+  name: string
+  room_type: RoomType
+  description: string | null
+  max_guests: number
+  nightly_rate: number
+  is_active: boolean
+  sort_order: number
+  created_at: string
+  updated_at: string
+}
+type RoomInsert = {
+  id?: string
+  restaurant_id: string
+  name: string
+  room_type: RoomType
+  description?: string | null
+  max_guests?: number
+  nightly_rate: number
+  is_active?: boolean
+  sort_order?: number
+  created_at?: string
+  updated_at?: string
+}
+
+type RoomBookingRow = {
+  id: string
+  restaurant_id: string
+  room_id: string
+  booking_reference: string
+  guest_name: string
+  guest_email: string | null
+  guest_phone: string
+  num_guests: number
+  check_in: string
+  check_out: string
+  nights: number
+  nightly_rate_snapshot: number
+  subtotal: number
+  discount_amount: number
+  tax_percent_snapshot: number
+  tax_amount: number
+  total_amount: number
+  special_requests: string | null
+  status: BookingStatus
+  payment_status: PaymentStatus
+  source: 'WEBSITE' | 'WALK_IN' | 'PHONE'
+  confirmed_by: string | null
+  cancelled_at: string | null
+  cancellation_reason: string | null
+  created_at: string
+  updated_at: string
+}
+type RoomBookingInsert = {
+  id?: string
+  restaurant_id: string
+  room_id: string
+  booking_reference?: string
+  guest_name: string
+  guest_email?: string | null
+  guest_phone: string
+  num_guests: number
+  check_in: string
+  check_out: string
+  nightly_rate_snapshot: number
+  subtotal: number
+  discount_amount?: number
+  tax_percent_snapshot?: number
+  tax_amount?: number
+  total_amount: number
+  special_requests?: string | null
+  status?: BookingStatus
+  payment_status?: PaymentStatus
+  source?: 'WEBSITE' | 'WALK_IN' | 'PHONE'
+  confirmed_by?: string | null
+  cancelled_at?: string | null
+  cancellation_reason?: string | null
+  created_at?: string
+  updated_at?: string
+}
+
+type RoomBookingPaymentRow = {
+  id: string
+  restaurant_id: string
+  booking_id: string
+  amount: number
+  method: PaymentMethod
+  reference_number: string | null
+  notes: string | null
+  received_by: string | null
+  create_idempotency_key: string | null
+  paid_at: string
+}
+type RoomBookingPaymentInsert = {
+  id?: string
+  restaurant_id: string
+  booking_id: string
+  amount: number
+  method: PaymentMethod
+  reference_number?: string | null
+  notes?: string | null
+  received_by?: string | null
+  create_idempotency_key?: string | null
+  paid_at?: string
 }
 
 type InventoryIngredientRow = {
@@ -820,6 +934,9 @@ export type Database = {
       expenses: Table<ExpenseRow, ExpenseInsert>
       audit_logs: Table<AuditLogRow, AuditLogInsert>
       customer_order_requests: Table<CustomerOrderRequestRow, CustomerOrderRequestInsert>
+      rooms: Table<RoomRow, RoomInsert>
+      room_bookings: Table<RoomBookingRow, RoomBookingInsert>
+      room_booking_payments: Table<RoomBookingPaymentRow, RoomBookingPaymentInsert>
     }
     Views: Record<string, never>
     Functions: {
@@ -941,6 +1058,46 @@ export type Database = {
         Args: { p_table_id: string }
         Returns: string
       }
+      confirm_room_booking: { Args: { p_booking_id: string }; Returns: undefined }
+      cancel_room_booking: {
+        Args: { p_booking_id: string; p_reason?: string | null }
+        Returns: undefined
+      }
+      check_in_room_booking: { Args: { p_booking_id: string }; Returns: undefined }
+      check_out_room_booking: { Args: { p_booking_id: string }; Returns: undefined }
+      record_room_booking_payment: {
+        Args: {
+          p_booking_id: string
+          p_amount: number
+          p_method: PaymentMethod
+          p_reference_number?: string | null
+          p_notes?: string | null
+          p_idempotency_key?: string | null
+        }
+        Returns: string
+      }
+      get_public_hotel_info: { Args: Record<string, never>; Returns: Json }
+      check_room_availability: {
+        Args: { p_room_id: string; p_check_in: string; p_check_out: string }
+        Returns: boolean
+      }
+      create_room_booking: {
+        Args: {
+          p_room_id: string
+          p_check_in: string
+          p_check_out: string
+          p_guest_name: string
+          p_guest_email: string | null
+          p_guest_phone: string
+          p_num_guests: number
+          p_special_requests?: string | null
+        }
+        Returns: Json
+      }
+      get_room_booking_status: {
+        Args: { p_booking_reference: string; p_guest_phone: string }
+        Returns: Json
+      }
     }
     Enums: {
       app_role: AppRole
@@ -955,6 +1112,8 @@ export type Database = {
       expense_category: ExpenseCategory
       notification_type: NotificationType
       customer_order_request_status: CustomerOrderRequestStatus
+      room_type: RoomType
+      booking_status: BookingStatus
     }
   }
 }

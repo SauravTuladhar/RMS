@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { Skeleton } from '@/components/ui/skeleton'
 import { RequireGuest, RequireNoProfileYet, RootRedirect } from '@/routes/guards'
-import { ADMIN_NAV, CHEF_NAV, FRONTDESK_NAV, WAITER_NAV } from '@/routes/navItems'
+import { ADMIN_NAV, CHEF_NAV, FRONTDESK_NAV, HOTELDESK_NAV, WAITER_NAV } from '@/routes/navItems'
 import { RoleLayout } from '@/routes/RoleLayout'
 import { NotificationsList } from '@/components/common/NotificationsList'
 import { PageHeader } from '@/components/common/PageHeader'
@@ -44,6 +44,14 @@ const ChefOrdersPage = lazy(() => import('@/features/chef/ChefOrdersPage').then(
 const ChefCompletedPage = lazy(() => import('@/features/chef/ChefCompletedPage').then((m) => ({ default: m.ChefCompletedPage })))
 
 const CustomerOrderPage = lazy(() => import('@/features/customer/CustomerOrderPage').then((m) => ({ default: m.CustomerOrderPage })))
+
+const HotelDashboardPage = lazy(() => import('@/features/hotel/HotelDashboardPage').then((m) => ({ default: m.HotelDashboardPage })))
+const HotelRoomsPage = lazy(() => import('@/features/hotel/HotelRoomsPage').then((m) => ({ default: m.HotelRoomsPage })))
+const HotelBookingsPage = lazy(() => import('@/features/hotel/HotelBookingsPage').then((m) => ({ default: m.HotelBookingsPage })))
+
+const PublicRoomsPage = lazy(() => import('@/features/public/PublicRoomsPage').then((m) => ({ default: m.PublicRoomsPage })))
+const PublicBookingPage = lazy(() => import('@/features/public/PublicBookingPage').then((m) => ({ default: m.PublicBookingPage })))
+const PublicRestaurantPage = lazy(() => import('@/features/public/PublicRestaurantPage').then((m) => ({ default: m.PublicRestaurantPage })))
 
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })))
 
@@ -97,6 +105,10 @@ function App() {
         />
         <Route path="/order/:tableId/:qrToken" element={<CustomerOrderPage />} />
 
+        <Route path="/rooms" element={<PublicRoomsPage />} />
+        <Route path="/book" element={<PublicBookingPage />} />
+        <Route path="/restaurant" element={<PublicRestaurantPage />} />
+
         <Route element={<RoleLayout roles={['OWNER', 'ADMIN']} navItems={ADMIN_NAV} />}>
           <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
           <Route path="/admin/orders" element={<AdminOrdersPage />} />
@@ -110,6 +122,8 @@ function App() {
           <Route path="/admin/expenses" element={<AdminExpensesPage />} />
           <Route path="/admin/settings" element={<AdminSettingsPage />} />
           <Route path="/admin/notifications" element={<NotificationsPage />} />
+          <Route path="/admin/hotel/rooms" element={<HotelRoomsPage />} />
+          <Route path="/admin/hotel/bookings" element={<HotelBookingsPage />} />
         </Route>
 
         <Route element={<RoleLayout roles={['WAITER']} navItems={WAITER_NAV} />}>
@@ -145,6 +159,13 @@ function App() {
             path="/chef/notifications"
             element={<NotificationsPage />}
           />
+        </Route>
+
+        <Route element={<RoleLayout roles={['HOTELDESK']} navItems={HOTELDESK_NAV} />}>
+          <Route path="/hoteldesk/dashboard" element={<HotelDashboardPage />} />
+          <Route path="/hoteldesk/rooms" element={<HotelRoomsPage />} />
+          <Route path="/hoteldesk/bookings" element={<HotelBookingsPage />} />
+          <Route path="/hoteldesk/notifications" element={<NotificationsPage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />
