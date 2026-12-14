@@ -13,7 +13,12 @@
 -- this migration.
 -- ---------------------------------------------------------------------------
 
+-- The prevent_privilege_escalation trigger (0008_rls_policies.sql) requires the
+-- caller to be an active OWNER/ADMIN per auth.uid(), which is null in a migration
+-- (no authenticated session) -- disable it for this one trusted, server-run update.
+alter table public.profiles disable trigger prevent_privilege_escalation;
 update public.profiles set role = 'ADMIN' where role = 'OWNER';
+alter table public.profiles enable trigger prevent_privilege_escalation;
 
 -- Replaces create_restaurant_and_owner(): same bootstrap RPC (a freshly
 -- signed-up user creates their own restaurant and a profile for themselves),
