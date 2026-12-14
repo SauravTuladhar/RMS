@@ -15,6 +15,7 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
 import { useDateRangeFilter } from '@/hooks/useDateRangeFilter'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
+import { supabase } from '@/integrations/supabase/client'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
 import { listAuditLogs } from '@/services/audit'
@@ -83,6 +84,7 @@ export function AdminSettingsPage() {
     address: string
     phone: string
     email: string
+    logo_url: string
   } | null>(null)
   const [settingsForm, setSettingsForm] = useState<{
     tax_percent: string
@@ -92,6 +94,7 @@ export function AdminSettingsPage() {
   } | null>(null)
   const [savingRestaurant, setSavingRestaurant] = useState(false)
   const [savingSettings, setSavingSettings] = useState(false)
+  const [uploadingLogo, setUploadingLogo] = useState(false)
 
   if (restaurantForm === null && restaurantQuery.data) {
     setRestaurantForm({
@@ -100,6 +103,7 @@ export function AdminSettingsPage() {
       address: restaurantQuery.data.address ?? '',
       phone: restaurantQuery.data.phone ?? '',
       email: restaurantQuery.data.email ?? '',
+      logo_url: restaurantQuery.data.logo_url ?? '',
     })
   }
   if (settingsForm === null && settingsQuery.data) {
@@ -129,6 +133,27 @@ export function AdminSettingsPage() {
       toast.error(getErrorMessage(error, 'Could not save restaurant details'))
     } finally {
       setSavingRestaurant(false)
+    }
+  }
+
+  async function handleLogoSelected(file: File | undefined) {
+    if (!file || !restaurantForm || !restaurantQuery.data) return
+    setUploadingLogo(true)
+    try {
+      const ext = file.name.split('.').pop() || 'png'
+      const path = `${restaurantQuery.data.id}/${crypto.randomUUID()}.${ext}`
+      const { error: uploadError } = await supabase.storage.from('restaurant-logos').upload(path, file, { upsert: true })
+      if (uploadError) throw uploadError
+      const { data } = supabase.storage.from('restaurant-logos').getPublicUrl(path)
+      await updateRestaurant(restaurantQuery.data.id, { logo_url: data.publicUrl })
+      setRestaurantForm({ ...restaurantForm, logo_url: data.publicUrl })
+      void queryClient.invalidateQueries({ queryKey: ['restaurant', restaurantId] })
+      toast.success('Logo updated')
+    } catch (error) {
+      logClientError('SettingsPage.handleLogoSelected', error)
+      toast.error(getErrorMessage(error, 'Could not upload logo'))
+    } finally {
+      setUploadingLogo(false)
     }
   }
 
@@ -178,6 +203,26 @@ export function AdminSettingsPage() {
                   <CardTitle className="text-base">Restaurant profile</CardTitle>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-3">
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="logo_file">Logo</Label>
+                    <div className="flex items-center gap-3">
+                      {restaurantForm.logo_url ? (
+                        <img src={restaurantForm.logo_url} alt="Restaurant logo" className="size-16 rounded-lg border object-cover" />
+                      ) : (
+                        <div className="flex size-16 items-center justify-center rounded-lg border text-muted-foreground text-xs">No logo</div>
+                      )}
+                      <div className="flex flex-col gap-1.5">
+                        <Input
+                          id="logo_file"
+                          type="file"
+                          accept="image/*"
+                          disabled={uploadingLogo}
+                          onChange={(e) => handleLogoSelected(e.target.files?.[0])}
+                        />
+                        {uploadingLogo && <p className="text-muted-foreground text-sm">Uploading…</p>}
+                      </div>
+                    </div>
+                  </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="flex flex-col gap-1.5">
                       <Label>Name</Label>
