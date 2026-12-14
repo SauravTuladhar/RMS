@@ -109,7 +109,7 @@ function App() {
         <Route path="/book" element={<PublicBookingPage />} />
         <Route path="/restaurant" element={<PublicRestaurantPage />} />
 
-        <Route element={<RoleLayout roles={['OWNER', 'ADMIN']} navItems={ADMIN_NAV} />}>
+        <Route element={<RoleLayout roles={['ADMIN']} navItems={ADMIN_NAV} />}>
           <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
           <Route path="/admin/orders" element={<AdminOrdersPage />} />
           <Route path="/admin/billing" element={<AdminBillingPage />} />

@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
     .eq('id', callerAuth.user.id)
     .single()
   if (callerProfileError || !callerProfile) return json({ error: 'No profile for this account' }, 403)
-  if (!callerProfile.is_active || !['OWNER', 'ADMIN'].includes(callerProfile.role)) {
+  if (!callerProfile.is_active || callerProfile.role !== 'ADMIN') {
     return json({ error: 'Not authorized to create staff' }, 403)
   }
 

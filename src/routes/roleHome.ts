@@ -2,7 +2,7 @@ import type { AppRole } from '@/integrations/supabase/types'
 
 export function roleHome(role: AppRole) {
   switch (role) {
-    case 'OWNER':
+    case 'OWNER': // retired, merged into ADMIN; kept only so this switch stays exhaustive over AppRole
     case 'ADMIN':
       return '/admin/dashboard'
     case 'SERVICE':

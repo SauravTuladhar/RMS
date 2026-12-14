@@ -48,7 +48,7 @@ export function SignupPage() {
       return
     }
 
-    const { error: rpcError } = await supabase.rpc('create_restaurant_and_owner', {
+    const { error: rpcError } = await supabase.rpc('create_restaurant_and_admin', {
       p_restaurant_name: values.restaurantName,
       p_full_name: values.fullName,
       p_phone: values.phone || null,
@@ -63,7 +63,7 @@ export function SignupPage() {
   }
 
   return (
-    <AuthLayout title="Create your restaurant" description="Sets you up as the Owner">
+    <AuthLayout title="Create your restaurant" description="Sets you up as the Admin">
       <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="restaurantName">Restaurant name</Label>

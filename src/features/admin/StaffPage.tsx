@@ -18,7 +18,6 @@ import { logClientError } from '@/lib/logClientError'
 import { roleLabel } from '@/lib/roleLabel'
 import { createStaffLogin, listStaff, updateStaff, type Staff } from '@/services/staff'
 
-const ROLES = ['OWNER', 'ADMIN', 'SERVICE', 'RESTRODESK', 'CHEF', 'HOTELDESK'] as const
 const CREATABLE_ROLES = ['ADMIN', 'SERVICE', 'RESTRODESK', 'CHEF', 'HOTELDESK'] as const
 
 function AddStaffDialog({ onSaved }: { onSaved: () => void }) {
@@ -174,7 +173,7 @@ function StaffEditDialog({ staff, onSaved }: { staff: Staff; onSaved: () => void
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {ROLES.map((r) => (
+                {CREATABLE_ROLES.map((r) => (
                   <SelectItem key={r} value={r}>
                     {roleLabel(r)}
                   </SelectItem>

@@ -2,10 +2,10 @@
 --
 -- This seeds everything EXCEPT profiles: a profile's id must match a real row in
 -- auth.users, which only exists once someone has signed up. After creating a Supabase
--- project and signing up a first user through Supabase Auth, turn them into the Owner
+-- project and signing up a first user through Supabase Auth, turn them into the Admin
 -- of this seeded restaurant with (see DATABASE_SETUP.md for the full walkthrough):
 --
---   select public.create_restaurant_and_owner('Momo Palace', 'Your Name', '+977-9800000000');
+--   select public.create_restaurant_and_admin('Momo Palace', 'Your Name', '+977-9800000000');
 --
 -- -- or, to attach them to THIS seeded restaurant instead of creating a new one --
 --   update public.profiles set restaurant_id = (select id from public.restaurants where name = 'Momo Palace')

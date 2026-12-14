@@ -940,7 +940,7 @@ export type Database = {
     }
     Views: Record<string, never>
     Functions: {
-      create_restaurant_and_owner: {
+      create_restaurant_and_admin: {
         Args: { p_restaurant_name: string; p_full_name: string; p_phone?: string | null }
         Returns: string
       }

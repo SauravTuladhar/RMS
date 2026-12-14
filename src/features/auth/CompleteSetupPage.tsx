@@ -20,7 +20,7 @@ type ManualFormValues = z.infer<typeof manualSchema>
 
 /**
  * Reached when a user is authenticated but has no profile row yet -- the normal case
- * right after confirming their email from SignupPage, since the restaurant/owner RPC
+ * right after confirming their email from SignupPage, since the restaurant/admin RPC
  * couldn't run until a session existed. Finishes automatically from the metadata
  * SignupPage stashed; falls back to a short manual form if that metadata is missing
  * (e.g. the user was created directly in Supabase Studio).
@@ -44,7 +44,7 @@ export function CompleteSetupPage() {
   } = useForm<ManualFormValues>({ resolver: zodResolver(manualSchema) })
 
   async function createRestaurant(restaurantName: string, fullName: string, phone?: string | null) {
-    const { error } = await supabase.rpc('create_restaurant_and_owner', {
+    const { error } = await supabase.rpc('create_restaurant_and_admin', {
       p_restaurant_name: restaurantName,
       p_full_name: fullName,
       p_phone: phone ?? null,

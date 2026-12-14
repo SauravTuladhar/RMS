@@ -54,15 +54,15 @@ categories/items/variants/add-ons, discounts, a supplier, and some inventory
 ingredients — everything except user profiles (a profile's `id` must match a real row
 in `auth.users`, which only exists once someone has signed up).
 
-## 5. Create your first user (Owner)
+## 5. Create your first user (Admin)
 
 1. In the app (once auth is built in a later phase) or via Supabase Studio → 
    Authentication → Users → "Add user", sign up/create a user with an email + password.
 2. While signed in as that user, call the bootstrap RPC once:
    ```sql
-   select public.create_restaurant_and_owner('Momo Palace', 'Your Name', '+977-9800000000');
+   select public.create_restaurant_and_admin('Momo Palace', 'Your Name', '+977-9800000000');
    ```
-   This creates a *new* restaurant and makes the caller its OWNER. If you want this
+   This creates a *new* restaurant and makes the caller its ADMIN. If you want this
    user attached to the restaurant the seed script already created instead, run this
    as that user after confirming you don't want a second restaurant:
    ```sql

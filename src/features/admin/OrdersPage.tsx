@@ -390,7 +390,7 @@ function OrderDetailDialog({
 export function AdminOrdersPage() {
   const restaurantId = useRestaurantId()
   const { profile } = useAuth()
-  const canManage = profile?.role === 'OWNER' || profile?.role === 'ADMIN'
+  const canManage = profile?.role === 'ADMIN'
   const queryClient = useQueryClient()
   const dateFilter = useDateRangeFilter('today')
   const [search, setSearch] = useState('')
