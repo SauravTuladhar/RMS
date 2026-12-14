@@ -13,7 +13,7 @@ export function AuthLayout({
   children: React.ReactNode
 }) {
   const hotelInfoQuery = useQuery({ queryKey: ['publicHotelInfo'], queryFn: getPublicHotelInfo, retry: false })
-  const restaurantName = hotelInfoQuery.data?.name ?? 'Restaurant Management System'
+  const brandTitle = hotelInfoQuery.data?.name ? `${hotelInfoQuery.data.name} Management System` : 'Restaurant Management System'
   const logoUrl = hotelInfoQuery.data?.logo_url
 
   return (
@@ -26,7 +26,7 @@ export function AuthLayout({
             <UtensilsCrossed className="size-5" />
           </div>
         )}
-        <span className="font-heading text-lg font-semibold">{restaurantName}</span>
+        <span className="font-heading text-lg font-semibold">{brandTitle}</span>
       </div>
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
