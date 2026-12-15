@@ -8,27 +8,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
+import { StatCard } from '@/components/common/StatCard'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { formatNPR } from '@/lib/currency'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
 import { confirmBooking, listBookings } from '@/services/hotel'
-
-function StatCard({ icon: Icon, label, value }: { icon: typeof CalendarCheck; label: string; value: number }) {
-  return (
-    <Card>
-      <CardContent className="flex items-center gap-3 py-4">
-        <div className="bg-muted flex size-10 items-center justify-center rounded-full">
-          <Icon className="text-muted-foreground size-5" />
-        </div>
-        <div>
-          <p className="text-2xl font-semibold leading-none">{value}</p>
-          <p className="text-muted-foreground text-xs">{label}</p>
-        </div>
-      </CardContent>
-    </Card>
-  )
-}
 
 export function HotelDashboardPage() {
   const restaurantId = useRestaurantId()
@@ -83,7 +68,7 @@ export function HotelDashboardPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <StatCard icon={LogIn} label="Check-ins today" value={todayCheckIns} />
           <StatCard icon={LogOut} label="Check-outs today" value={todayCheckOuts} />
-          <StatCard icon={Hourglass} label="Pending confirmation" value={pendingBookings.length} />
+          <StatCard icon={Hourglass} label="Pending confirmation" value={pendingBookings.length} warn={pendingBookings.length > 0} />
         </div>
       )}
 
