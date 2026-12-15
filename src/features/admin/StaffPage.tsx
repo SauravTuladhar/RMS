@@ -223,14 +223,23 @@ export function AdminStaffPage() {
 
       {staffQuery.isError && <EmptyState title="Couldn't load staff" description={(staffQuery.error as Error).message} />}
 
+      {staffQuery.data && staffQuery.data.length === 0 && (
+        <EmptyState title="No staff yet" description="Add a login for each team member to get them into the app." />
+      )}
+
       {staffQuery.data && staffQuery.data.length > 0 && (
         <Card>
           <CardContent className="divide-y p-0">
             {staffQuery.data.map((staff) => (
               <div key={staff.id} className="flex items-center justify-between gap-4 px-4 py-3">
-                <div className="flex flex-col">
-                  <span className="font-medium">{staff.full_name}</span>
-                  <span className="text-muted-foreground text-xs">{staff.email} {staff.phone ? `· ${staff.phone}` : ''}</span>
+                <div className="flex items-center gap-3">
+                  <div className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold">
+                    {staff.full_name.slice(0, 1).toUpperCase()}
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="font-medium">{staff.full_name}</span>
+                    <span className="text-muted-foreground text-xs">{staff.email} {staff.phone ? `· ${staff.phone}` : ''}</span>
+                  </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge variant="secondary">{roleLabel(staff.role)}</Badge>

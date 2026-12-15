@@ -1,5 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
-import { Download } from 'lucide-react'
+import {
+  CheckCircle2,
+  Download,
+  Landmark,
+  Percent,
+  Receipt,
+  ShoppingBag,
+  Timer,
+  TrendingUp,
+  Wallet,
+  XCircle,
+} from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -9,6 +20,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DateRangeFilter } from '@/components/common/DateRangeFilter'
 import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
+import { StatCard } from '@/components/common/StatCard'
 import { useDateRangeFilter } from '@/hooks/useDateRangeFilter'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { CHART_COLORS } from '@/lib/chartColors'
@@ -16,17 +28,6 @@ import { downloadCsv } from '@/lib/csv'
 import { formatNPR } from '@/lib/currency'
 import { downloadXlsx } from '@/lib/excel'
 import { getOrdersReport, getPaymentReport, getProductReport, getSalesReport, getStaffReport } from '@/services/reports'
-
-function StatCard({ label, value }: { label: string; value: string }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-sm font-normal text-muted-foreground">{label}</CardTitle>
-      </CardHeader>
-      <CardContent className="text-xl font-semibold">{value}</CardContent>
-    </Card>
-  )
-}
 
 function SalesTab({ range }: { range: { from: Date; to: Date } }) {
   const restaurantId = useRestaurantId()
@@ -53,12 +54,12 @@ function SalesTab({ range }: { range: { from: Date; to: Date } }) {
         </Button>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <StatCard label="Gross sales" value={formatNPR(r.grossSales)} />
-        <StatCard label="Discounts" value={formatNPR(r.discounts)} />
-        <StatCard label="Service charges" value={formatNPR(r.serviceCharges)} />
-        <StatCard label="Tax collected" value={formatNPR(r.taxCollected)} />
-        <StatCard label="Net sales" value={formatNPR(r.netSales)} />
-        <StatCard label="Orders" value={String(r.orderCount)} />
+        <StatCard icon={Wallet} label="Gross sales" value={formatNPR(r.grossSales)} />
+        <StatCard icon={Percent} label="Discounts" value={formatNPR(r.discounts)} />
+        <StatCard icon={Receipt} label="Service charges" value={formatNPR(r.serviceCharges)} />
+        <StatCard icon={Landmark} label="Tax collected" value={formatNPR(r.taxCollected)} />
+        <StatCard icon={TrendingUp} label="Net sales" value={formatNPR(r.netSales)} />
+        <StatCard icon={ShoppingBag} label="Orders" value={String(r.orderCount)} />
       </div>
       {r.dailyBreakdown.length > 0 && (
         <Card>
@@ -113,11 +114,15 @@ function OrdersTab({ range }: { range: { from: Date; to: Date } }) {
         </Button>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <StatCard label="Total orders" value={String(r.totalOrders)} />
-        <StatCard label="Completed" value={String(r.completedOrders)} />
-        <StatCard label="Cancelled" value={String(r.cancelledOrders)} />
-        <StatCard label="Avg order value" value={formatNPR(r.avgOrderValue)} />
-        <StatCard label="Avg prep time" value={r.avgPrepMinutes != null ? `${r.avgPrepMinutes.toFixed(1)} min` : '—'} />
+        <StatCard icon={ShoppingBag} label="Total orders" value={String(r.totalOrders)} />
+        <StatCard icon={CheckCircle2} label="Completed" value={String(r.completedOrders)} />
+        <StatCard icon={XCircle} label="Cancelled" value={String(r.cancelledOrders)} warn={r.cancelledOrders > 0} />
+        <StatCard icon={Wallet} label="Avg order value" value={formatNPR(r.avgOrderValue)} />
+        <StatCard
+          icon={Timer}
+          label="Avg prep time"
+          value={r.avgPrepMinutes != null ? `${r.avgPrepMinutes.toFixed(1)} min` : '—'}
+        />
       </div>
     </div>
   )

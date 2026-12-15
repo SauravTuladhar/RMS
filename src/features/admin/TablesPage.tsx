@@ -332,7 +332,9 @@ export function AdminTablesPage() {
   }
 
   function canClear(table: RestaurantTable) {
-    return table.status !== 'AVAILABLE' && table.status !== 'RESERVED' && !orderByTableId.has(table.id)
+    if (table.status === 'AVAILABLE' || table.status === 'RESERVED') return false
+    const activeOrder = orderByTableId.get(table.id)
+    return !activeOrder || activeOrder.order_status === 'BILL_REQUESTED'
   }
 
   return (

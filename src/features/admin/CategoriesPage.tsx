@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -187,7 +188,7 @@ export function AdminCategoriesPage() {
               <div key={category.id} className="flex items-center justify-between gap-4 px-4 py-3">
                 <div className="flex items-center gap-3">
                   <span className="font-medium">{category.name}</span>
-                  {!category.is_active && <span className="text-muted-foreground text-xs">(inactive)</span>}
+                  {!category.is_active && <Badge variant="outline">Inactive</Badge>}
                 </div>
                 <div className="flex items-center gap-1">
                   <Button

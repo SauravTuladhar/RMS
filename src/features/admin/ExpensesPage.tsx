@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
+import { Receipt, TrendingDown, TrendingUp, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -13,6 +14,7 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { DateRangeFilter } from '@/components/common/DateRangeFilter'
 import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
+import { StatCard } from '@/components/common/StatCard'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { useDateRangeFilter } from '@/hooks/useDateRangeFilter'
 import { formatNPR } from '@/lib/currency'
@@ -175,26 +177,14 @@ export function AdminExpensesPage() {
       <DateRangeFilter value={dateFilter} />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-normal text-muted-foreground">Revenue</CardTitle>
-          </CardHeader>
-          <CardContent className="text-xl font-semibold">{formatNPR(revenue)}</CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-normal text-muted-foreground">Expenses</CardTitle>
-          </CardHeader>
-          <CardContent className="text-xl font-semibold">{formatNPR(totalExpenses)}</CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-normal text-muted-foreground">Estimated profit</CardTitle>
-          </CardHeader>
-          <CardContent className={`text-xl font-semibold ${estimatedProfit < 0 ? 'text-destructive' : ''}`}>
-            {formatNPR(estimatedProfit)}
-          </CardContent>
-        </Card>
+        <StatCard icon={Wallet} label="Revenue" value={formatNPR(revenue)} />
+        <StatCard icon={Receipt} label="Expenses" value={formatNPR(totalExpenses)} />
+        <StatCard
+          icon={estimatedProfit < 0 ? TrendingDown : TrendingUp}
+          label="Estimated profit"
+          value={formatNPR(estimatedProfit)}
+          warn={estimatedProfit < 0}
+        />
       </div>
 
       {expensesQuery.isLoading ? (
