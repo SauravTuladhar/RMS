@@ -48,6 +48,9 @@ const STATUSES: Order['order_status'][] = [
 const TYPES: Order['order_type'][] = ['DINE_IN', 'TAKEAWAY', 'DELIVERY']
 const TERMINAL_STATUSES: Order['order_status'][] = ['COMPLETED', 'CANCELLED', 'WRITTEN_OFF']
 const DISCOUNT_LOCKED_STATUSES: Order['order_status'][] = ['BILL_REQUESTED', 'COMPLETED', 'CANCELLED', 'WRITTEN_OFF']
+// Radix's Select.Item forbids an empty-string value (it's reserved for "no selection"),
+// so "no discount" needs its own sentinel instead of "".
+const NO_DISCOUNT = 'none'
 
 function ForceCloseOrderDialog({ orderId, onDone }: { orderId: string; onDone: () => void }) {
   const [open, setOpen] = useState(false)
@@ -231,7 +234,7 @@ function OrderDetailDialog({
   onChanged: () => void
 }) {
   const restaurantId = useRestaurantId()
-  const [discountChoice, setDiscountChoice] = useState<string | null>(null)
+  const [discountChoice, setDiscountChoice] = useState<string | null>(order.discount_id)
   const detailQuery = useQuery({
     queryKey: ['orderDetail', order.id],
     queryFn: () => getOrderWithItems(order.id),
@@ -352,12 +355,15 @@ function OrderDetailDialog({
 
             {!DISCOUNT_LOCKED_STATUSES.includes(order.order_status) && (
               <div className="flex items-center gap-2">
-                <Select value={discountChoice ?? ''} onValueChange={(v) => setDiscountChoice(v || null)}>
+                <Select
+                  value={discountChoice ?? NO_DISCOUNT}
+                  onValueChange={(v) => setDiscountChoice(v === NO_DISCOUNT ? null : v)}
+                >
                   <SelectTrigger className="flex-1">
                     <SelectValue placeholder="No discount" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">No discount</SelectItem>
+                    <SelectItem value={NO_DISCOUNT}>No discount</SelectItem>
                     {(discountsQuery.data ?? [])
                       .filter((d) => d.is_active)
                       .map((d) => (

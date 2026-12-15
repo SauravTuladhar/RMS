@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Users } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -38,6 +38,10 @@ import {
   type Order,
 } from '@/services/orders'
 import { closeTable, holdOrder, listTables, mergeTables, type RestaurantTable } from '@/services/tables'
+
+// Radix's Select.Item forbids an empty-string value (it's reserved for "no selection"),
+// so "no discount" needs its own sentinel instead of "".
+const NO_DISCOUNT = 'none'
 
 function NewOrderDialog({
   table,
@@ -501,6 +505,9 @@ function TableOrderDialog({
     queryFn: () => listOrderForTable(table.id),
     enabled: open,
   })
+  useEffect(() => {
+    if (orderQuery.data) setDiscountChoice(orderQuery.data.discount_id)
+  }, [orderQuery.data?.id, orderQuery.data?.discount_id])
   const discountsQuery = useQuery({
     queryKey: ['discounts', restaurantId],
     queryFn: () => listDiscounts(restaurantId),
@@ -618,12 +625,15 @@ function TableOrderDialog({
             </div>
 
             <div className="flex items-center gap-2">
-              <Select value={discountChoice ?? ''} onValueChange={(v) => setDiscountChoice(v || null)}>
+              <Select
+                value={discountChoice ?? NO_DISCOUNT}
+                onValueChange={(v) => setDiscountChoice(v === NO_DISCOUNT ? null : v)}
+              >
                 <SelectTrigger className="flex-1">
                   <SelectValue placeholder="No discount" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">No discount</SelectItem>
+                  <SelectItem value={NO_DISCOUNT}>No discount</SelectItem>
                   {(discountsQuery.data ?? [])
                     .filter((d) => d.is_active)
                     .map((d) => (
@@ -654,6 +664,11 @@ function TableOrderDialog({
             <div className="flex gap-2">
               {(order.order_status === 'SERVED' || order.order_status === 'BILL_REQUESTED') && (
                 <HoldOrderDialog orderId={order.id} onDone={refresh} />
+              )}
+              {order.order_status === 'BILL_REQUESTED' && (
+                <Button variant="outline" className="flex-1" onClick={handleClearTable}>
+                  Clear table
+                </Button>
               )}
               {mergeCandidates.length > 0 && <MergeIntoTableDialog orderId={order.id} candidates={mergeCandidates} onDone={refresh} />}
             </div>
@@ -708,7 +723,9 @@ export function ServiceTablesPage() {
   }
 
   function canClear(table: RestaurantTable) {
-    return table.status !== 'AVAILABLE' && table.status !== 'RESERVED' && !orderByTableId.has(table.id)
+    if (table.status === 'AVAILABLE' || table.status === 'RESERVED') return false
+    const activeOrder = orderByTableId.get(table.id)
+    return !activeOrder || activeOrder.order_status === 'BILL_REQUESTED'
   }
 
   async function handleClearTable(table: RestaurantTable) {

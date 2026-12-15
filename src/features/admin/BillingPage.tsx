@@ -39,6 +39,9 @@ import {
 
 const DISCOUNT_TYPES = ['PERCENTAGE', 'FIXED_AMOUNT'] as const
 const PAYMENT_METHODS = ['CASH', 'CARD', 'ESEWA', 'KHALTI', 'BANK_TRANSFER', 'OTHER'] as const
+// Radix's Select.Item forbids an empty-string value (it's reserved for "no selection"),
+// so "no discount" needs its own sentinel instead of "".
+const NO_DISCOUNT = 'none'
 
 function ToInvoiceTab() {
   const restaurantId = useRestaurantId()
@@ -60,9 +63,11 @@ function ToInvoiceTab() {
   }
 
   async function handleApplyDiscount(orderId: string) {
-    const discountId = discountChoice[orderId]
+    const order = (ordersQuery.data ?? []).find((o) => o.id === orderId)
+    const selected = discountChoice[orderId] ?? order?.discount_id ?? NO_DISCOUNT
+    const discountId = selected === NO_DISCOUNT ? null : selected
     try {
-      await applyDiscount(orderId, discountId || null)
+      await applyDiscount(orderId, discountId)
       toast.success(discountId ? 'Discount applied' : 'Discount removed')
       refresh()
     } catch (error) {
@@ -108,14 +113,14 @@ function ToInvoiceTab() {
             </div>
             <div className="flex items-center gap-2">
               <Select
-                value={discountChoice[order.id] ?? order.discount_id ?? ''}
+                value={discountChoice[order.id] ?? order.discount_id ?? NO_DISCOUNT}
                 onValueChange={(v) => setDiscountChoice((prev) => ({ ...prev, [order.id]: v }))}
               >
                 <SelectTrigger className="w-40">
                   <SelectValue placeholder="No discount" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">No discount</SelectItem>
+                  <SelectItem value={NO_DISCOUNT}>No discount</SelectItem>
                   {discounts.map((d) => (
                     <SelectItem key={d.id} value={d.id}>
                       {d.name}
