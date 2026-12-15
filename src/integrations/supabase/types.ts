@@ -871,6 +871,31 @@ type ExpenseInsert = {
   updated_at?: string
 }
 
+type ClientErrorLogRow = {
+  id: string
+  occurred_at: string
+  context: string
+  message: string
+  stack: string | null
+  user_id: string | null
+  restaurant_id: string | null
+  url: string | null
+  user_agent: string | null
+  extra: Json | null
+}
+type ClientErrorLogInsert = {
+  id?: string
+  occurred_at?: string
+  context: string
+  message: string
+  stack?: string | null
+  user_id?: string | null
+  restaurant_id?: string | null
+  url?: string | null
+  user_agent?: string | null
+  extra?: Json | null
+}
+
 type AuditLogRow = {
   id: string
   restaurant_id: string | null
@@ -933,6 +958,7 @@ export type Database = {
       inventory_transactions: Table<InventoryTransactionRow, InventoryTransactionInsert>
       expenses: Table<ExpenseRow, ExpenseInsert>
       audit_logs: Table<AuditLogRow, AuditLogInsert>
+      client_error_logs: Table<ClientErrorLogRow, ClientErrorLogInsert>
       customer_order_requests: Table<CustomerOrderRequestRow, CustomerOrderRequestInsert>
       rooms: Table<RoomRow, RoomInsert>
       room_bookings: Table<RoomBookingRow, RoomBookingInsert>

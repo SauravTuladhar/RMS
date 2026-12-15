@@ -25,6 +25,7 @@ const SignupPage = lazy(() => import('@/features/auth/SignupPage').then((m) => (
 const AdminBillingPage = lazy(() => import('@/features/admin/BillingPage').then((m) => ({ default: m.AdminBillingPage })))
 const AdminCategoriesPage = lazy(() => import('@/features/admin/CategoriesPage').then((m) => ({ default: m.AdminCategoriesPage })))
 const AdminDashboardPage = lazy(() => import('@/features/admin/DashboardPage').then((m) => ({ default: m.AdminDashboardPage })))
+const AdminErrorLogPage = lazy(() => import('@/features/admin/ErrorLogPage').then((m) => ({ default: m.AdminErrorLogPage })))
 const AdminExpensesPage = lazy(() => import('@/features/admin/ExpensesPage').then((m) => ({ default: m.AdminExpensesPage })))
 const AdminInventoryPage = lazy(() => import('@/features/admin/InventoryPage').then((m) => ({ default: m.AdminInventoryPage })))
 const AdminMenuPage = lazy(() => import('@/features/admin/MenuPage').then((m) => ({ default: m.AdminMenuPage })))
@@ -124,6 +125,7 @@ function App() {
           <Route path="/admin/notifications" element={<NotificationsPage />} />
           <Route path="/admin/hotel/rooms" element={<HotelRoomsPage />} />
           <Route path="/admin/hotel/bookings" element={<HotelBookingsPage />} />
+          <Route path="/admin/errors" element={<AdminErrorLogPage />} />
         </Route>
 
         <Route element={<RoleLayout roles={['SERVICE']} navItems={SERVICE_NAV} />}>

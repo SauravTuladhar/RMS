@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   BarChart3,
   BedDouble,
   Bell,
@@ -32,6 +33,7 @@ export const ADMIN_NAV: NavItem[] = [
   { label: 'Hotel Bookings', to: '/admin/hotel/bookings', icon: CalendarCheck },
   { label: 'Settings', to: '/admin/settings', icon: Settings },
   { label: 'Notifications', to: '/admin/notifications', icon: Bell },
+  { label: 'Error Log', to: '/admin/errors', icon: AlertTriangle },
 ]
 
 export const SERVICE_NAV: NavItem[] = [
