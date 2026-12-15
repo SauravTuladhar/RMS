@@ -5,6 +5,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/componen
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/common/EmptyState'
 import { PublicLayout, usePublicHotelInfo } from '@/features/public/PublicLayout'
+import { usePageMeta } from '@/hooks/usePageMeta'
 import { formatNPR } from '@/lib/currency'
 import type { PublicRoom } from '@/services/publicBooking'
 
@@ -23,9 +24,13 @@ function amenitiesFor(room: PublicRoom): string[] {
 function RoomDetailCard({ room }: { room: PublicRoom }) {
   return (
     <Card className="overflow-hidden">
-      <div className="flex h-48 items-center justify-center bg-gradient-to-br from-primary/15 to-muted text-primary">
-        <BedDouble className="size-14" />
-      </div>
+      {room.image_url ? (
+        <img src={room.image_url} alt={room.name} className="h-48 w-full object-cover" />
+      ) : (
+        <div className="flex h-48 items-center justify-center bg-gradient-to-br from-primary/15 to-muted text-primary">
+          <BedDouble className="size-14" />
+        </div>
+      )}
       <CardHeader>
         <CardTitle className="text-xl">{room.name}</CardTitle>
         <p className="text-sm font-medium text-primary">{roomTypeLabel(room)}</p>
@@ -61,6 +66,11 @@ function RoomDetailCard({ room }: { room: PublicRoom }) {
 }
 
 export function PublicRoomsPage() {
+  usePageMeta({
+    title: 'Rooms',
+    description: 'Browse our rooms, photos, amenities, and nightly rates, and book your stay online.',
+  })
+
   const hotelQuery = usePublicHotelInfo()
   const hotel = hotelQuery.data
 

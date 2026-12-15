@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { PublicLayout, usePublicHotelInfo } from '@/features/public/PublicLayout'
+import { usePageMeta } from '@/hooks/usePageMeta'
 import { formatNPR } from '@/lib/currency'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
@@ -160,6 +161,11 @@ function ConfirmationPanel({ result, roomName }: { result: CreateBookingResult; 
 }
 
 export function PublicBookingPage() {
+  usePageMeta({
+    title: 'Book your stay',
+    description: 'Choose your room and dates and book your stay online. Payment is made in person on arrival.',
+  })
+
   const [searchParams] = useSearchParams()
   const hotelQuery = usePublicHotelInfo()
   const hotel = hotelQuery.data

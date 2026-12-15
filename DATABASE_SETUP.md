@@ -30,11 +30,13 @@ supabase link --project-ref <your-project-ref>   # found in the project URL / se
 supabase db push
 ```
 
-This runs every file in `supabase/migrations/` **in order** (`0001` → `0013`):
-extensions/enums → core tenancy → tables/menu → orders → billing →
+This runs every file in `supabase/migrations/` **in order** (currently `0001` →
+`0027`): extensions/enums → core tenancy → tables/menu → orders → billing →
 inventory/expenses → notifications/audit → RLS policies → RPC functions →
 table-lifecycle enhancements (hold/merge/force-close) → FRONTDESK role →
-reserved-table ordering → QR self-ordering.
+reserved-table ordering → QR self-ordering → ... → the hotel module (rooms,
+bookings, HOTELDESK role) → the WAITER/FRONTDESK → SERVICE/RESTRODESK role rename →
+... → the OWNER → ADMIN role merge. See the table below for the full, current list.
 
 To instead apply them against a local Supabase instance for development:
 
@@ -70,11 +72,11 @@ in `auth.users`, which only exists once someone has signed up).
    set restaurant_id = (select id from public.restaurants where name = 'Momo Palace')
    where id = auth.uid();
    ```
-   (Only an OWNER/ADMIN of the *target* restaurant — or the user acting on their own
+   (Only an ADMIN of the *target* restaurant — or the user acting on their own
    still-unassigned profile — can do this; see `profiles_prevent_privilege_escalation`
    in [RLS_POLICIES.md](./RLS_POLICIES.md).)
-3. Subsequent staff (WAITER/CHEF/ADMIN/FRONTDESK) are created by an OWNER/ADMIN from
-   `/admin/staff`. Because creating an `auth.users` row requires the Supabase Admin API
+3. Subsequent staff (`ADMIN`/`SERVICE`/`RESTRODESK`/`CHEF`/`HOTELDESK`) are created by
+   an ADMIN from `/admin/staff`. Because creating an `auth.users` row requires the Supabase Admin API
    (which needs the service role key), this must go through a server-side Edge
    Function — never the frontend — which:
    - calls `supabase.auth.admin.createUser(...)` with the service role key, then
@@ -115,6 +117,20 @@ code assumes the exact shape documented in
 | `0011_frontdesk_role.sql` | adds the `FRONTDESK` role everywhere `WAITER` was allow-listed for an operational (non-setup, non-billing) action |
 | `0012_reserved_table_ordering.sql` | lets `create_order_with_items` seat a `RESERVED` table the same way it seats an `AVAILABLE` one |
 | `0013_customer_qr_ordering.sql` | `restaurant_tables.qr_token`, `customer_order_requests`, public menu-read policies, and the five QR self-ordering RPCs |
+| `0014_reconcile_frontdesk_rollout_and_qr_ordering.sql` | reconciliation — re-applies the real, current bodies of RPCs `0011`-`0013` touched, since production drift meant some of what they claimed hadn't fully taken effect |
+| `0015_frontdesk_billing_inventory_expenses.sql` | gives `FRONTDESK` the same Billing/Inventory/Expenses access as `OWNER`/`ADMIN` |
+| `0016_rate_limit_anon_ordering_rpcs.sql` | `rpc_rate_limits`, `enforce_rate_limit()`, applied to the three RPCs granted to `anon` |
+| `0017_client_error_logs.sql` | `client_error_logs`, `log_client_error()` — durable storage for frontend `ErrorBoundary`/catch-block failures |
+| `0018_fix_ready_notification_null_waiter.sql` | notification fix — an unassigned order's "item ready" notification no longer errors on a null waiter |
+| `0019_frontdesk_profiles_read.sql` | lets `FRONTDESK` read `profiles` within its own restaurant |
+| `0020_notification_coverage_fixes.sql` | notification coverage fixes (roles missing from a broadcast that should have received one) |
+| `0021_hoteldesk_role_and_booking_enum.sql` | adds the `HOTELDESK` role and the `NEW_BOOKING` notification type |
+| `0022_hotel_rooms_and_bookings.sql` | `rooms`, `room_bookings`, `room_booking_payments`, the hotel staff RPCs, and the public (`anon`) booking-site RPCs |
+| `0023_rename_waiter_and_frontdesk_roles.sql` | renames the `app_role` enum values `WAITER` → `SERVICE` and `FRONTDESK` → `RESTRODESK`, reissuing every function/policy with the old literal hardcoded |
+| `0024_restaurant_logo_storage.sql` | Storage bucket + policy for restaurant logos |
+| `0025_merge_owner_role_into_admin.sql` | moves every `OWNER` profile to `ADMIN`; replaces `create_restaurant_and_owner()` with `create_restaurant_and_admin()` |
+| `0026_fix_discount_select_and_allow_clear_after_bill.sql` | discount-select and table-clear-after-bill bug fixes |
+| `0027_fix_held_order_table_id_collision.sql` | detaches a held order's `table_id` so it can't collide with a table being reseated while the order is on hold |
 
 ## What has **not** been tested yet
 
@@ -131,7 +147,11 @@ Postgres instance (no Supabase project exists yet). Before relying on this schem
 - This repository's own anonymous QR self-ordering flow (`0013`) has never been run
   against a live project either. Exercise it specifically with the **anon key** (not a
   signed-in session): open a table's QR link from Admin's Tables page in an
-  incognito/signed-out browser, submit an order, confirm a WAITER/FRONTDESK sees a
-  "Review order" badge on that table, approve it, and confirm the request's status
-  page flips to Approved. Also confirm `regenerate_table_qr_token()` immediately
-  invalidates the old link.
+  incognito/signed-out browser, submit an order, confirm a SERVICE/RESTRODESK staffer
+  sees a "Review order" badge on that table, approve it, and confirm the request's
+  status page flips to Approved. Also confirm `regenerate_table_qr_token()`
+  immediately invalidates the old link. The same applies to the hotel booking flow
+  (`0021`/`0022`): book a room anonymously from `/book`, confirm HotelDesk sees the
+  pending booking and can confirm/check-in/check-out/record a payment, and confirm
+  the guest can look their booking up again via `/restaurant` (or wherever the
+  booking-status lookup is surfaced) with their reference + phone number.

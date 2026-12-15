@@ -1,7 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
-import { Building2, Mail, MapPin, Phone } from 'lucide-react'
+import { Building2, Mail, Menu, MapPin, Phone } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { getPublicHotelInfo } from '@/services/publicBooking'
 
 /**
@@ -22,6 +30,7 @@ const NAV_LINKS = [
   { to: '/rooms', label: 'Rooms' },
   { to: '/book', label: 'Book' },
   { to: '/restaurant', label: 'Restaurant' },
+  { to: '/menu', label: 'Menu' },
 ]
 
 export function PublicLayout({ children }: { children: ReactNode }) {
@@ -62,23 +71,31 @@ export function PublicLayout({ children }: { children: ReactNode }) {
           </nav>
 
           <div className="flex items-center gap-2">
-            <nav className="flex items-center gap-4 sm:hidden">
-              {NAV_LINKS.map((link) => (
-                <Link
-                  key={link.to}
-                  to={link.to}
-                  className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  {link.label}
-                </Link>
-              ))}
-            </nav>
-            <a
-              href="/login"
-              className="shrink-0 rounded-lg border border-input px-3 py-1.5 text-sm font-medium transition-colors hover:bg-muted"
+            <Link
+              to="/login"
+              className="hidden shrink-0 rounded-lg border border-input px-3 py-1.5 text-sm font-medium transition-colors hover:bg-muted sm:inline-block"
             >
               Staff Login
-            </a>
+            </Link>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" className="sm:hidden" aria-label="Open menu">
+                  <Menu />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {NAV_LINKS.map((link) => (
+                  <DropdownMenuItem key={link.to} asChild>
+                    <Link to={link.to}>{link.label}</Link>
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to="/login">Staff Login</Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </header>

@@ -15,6 +15,7 @@ import {
 import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { useAuth } from '@/features/auth/useAuth'
 import { useNotificationSound } from '@/hooks/useNotificationSound'
+import { usePendingInvoiceCount } from '@/hooks/usePendingInvoiceCount'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { roleLabel } from '@/lib/roleLabel'
 import { cn } from '@/lib/utils'
@@ -36,7 +37,16 @@ function initialsFor(fullName: string | undefined) {
     .join('')
 }
 
-function NavLinkItem({ item, onClick }: { item: NavItem; onClick?: () => void }) {
+function NavBadge({ count }: { count: number }) {
+  if (count <= 0) return null
+  return (
+    <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground">
+      {count > 99 ? '99+' : count}
+    </span>
+  )
+}
+
+function NavLinkItem({ item, onClick, badge = 0 }: { item: NavItem; onClick?: () => void; badge?: number }) {
   const Icon = item.icon
   return (
     <NavLink
@@ -52,6 +62,7 @@ function NavLinkItem({ item, onClick }: { item: NavItem; onClick?: () => void })
     >
       {Icon && <Icon className="size-4 shrink-0" />}
       {item.label}
+      <NavBadge count={badge} />
     </NavLink>
   )
 }
@@ -64,6 +75,10 @@ export function DashboardShell({ navItems }: { navItems: NavItem[] }) {
 
   const notificationsItem = navItems.find((item) => item.label === 'Notifications')
   const { unreadCount, muted, toggleMuted } = useNotificationSound(!!notificationsItem)
+
+  const billingItem = navItems.find((item) => item.label === 'Billing')
+  const pendingInvoiceCountQuery = usePendingInvoiceCount(restaurantId, !!billingItem)
+  const pendingInvoiceCount = pendingInvoiceCountQuery.data ?? 0
 
   const primaryItems = navItems.slice(0, navItems.length > 4 ? 3 : 4)
   const moreItems = navItems.length > 4 ? navItems.slice(3) : []
@@ -85,7 +100,7 @@ export function DashboardShell({ navItems }: { navItems: NavItem[] }) {
         </div>
         <nav className="flex flex-col gap-1">
           {navItems.map((item) => (
-            <NavLinkItem key={item.to} item={item} />
+            <NavLinkItem key={item.to} item={item} badge={item.label === 'Billing' ? pendingInvoiceCount : 0} />
           ))}
         </nav>
       </aside>
@@ -136,6 +151,7 @@ export function DashboardShell({ navItems }: { navItems: NavItem[] }) {
       <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-sidebar-border bg-sidebar pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_8px_-2px_rgb(0_0_0/0.08)] sm:hidden">
         {primaryItems.map((item) => {
           const Icon = item.icon
+          const badge = item.label === 'Billing' ? pendingInvoiceCount : 0
           return (
             <NavLink
               key={item.to}
@@ -147,7 +163,10 @@ export function DashboardShell({ navItems }: { navItems: NavItem[] }) {
                 )
               }
             >
-              {Icon && <Icon className="size-5" />}
+              <span className="relative">
+                {Icon && <Icon className="size-5" />}
+                {badge > 0 && <span className="absolute -top-1 -right-1.5 size-2 rounded-full bg-primary" />}
+              </span>
               {item.label}
             </NavLink>
           )
@@ -171,7 +190,12 @@ export function DashboardShell({ navItems }: { navItems: NavItem[] }) {
           </DialogHeader>
           <nav className="flex flex-col gap-1">
             {moreItems.map((item) => (
-              <NavLinkItem key={item.to} item={item} onClick={() => setMoreOpen(false)} />
+              <NavLinkItem
+                key={item.to}
+                item={item}
+                onClick={() => setMoreOpen(false)}
+                badge={item.label === 'Billing' ? pendingInvoiceCount : 0}
+              />
             ))}
           </nav>
         </DialogContent>

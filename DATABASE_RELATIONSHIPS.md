@@ -21,10 +21,13 @@ restaurants
   │         └─ recipes ──► inventory_ingredients ◄── purchases ◄── suppliers
   └─ discounts
   └─ orders
-  └─ notifications
+  └─ notifications       (related_booking_id → room_bookings, added 0022)
   └─ expenses
   └─ audit_logs
   └─ client_error_logs   (restaurant_id nullable — unresolvable for some anon/QR errors)
+  └─ rooms                      (hotel module, added 0022)
+  │    └─ room_bookings
+  │         └─ room_booking_payments
 ```
 
 `rpc_rate_limits` (added `0016`) isn't shown above since it has no `restaurant_id` at
@@ -74,7 +77,7 @@ RPCs a staff-entered order would use:
 (customer scans the table's QR code — resolve_table_by_qr() validates qr_token)
         │  submit_customer_order_request()
         ▼
-  customer_order_requests (PENDING) ── notifications → WAITER/FRONTDESK/OWNER/ADMIN
+  customer_order_requests (PENDING) ── notifications → SERVICE/RESTRODESK/ADMIN
         │
         │  staff reviews on the Tables page
         ├─ reject_customer_order_request(reason) ──► customer_order_requests (REJECTED)
@@ -96,7 +99,46 @@ them unvalidated and unpriced. The customer's browser polls
 `get_customer_order_request_status()` (gated by `request_token`, not just the row id)
 to watch Pending → Approved/Rejected.
 
+## The hotel booking lifecycle
+
+A booking can start from the public booking website (no login) or be entered by
+HotelDesk staff for a walk-in/phone guest; either way it moves through the same
+status machine, with payments attachable at any point before it's fully paid:
+
+```
+(guest browses /rooms, picks dates — check_room_availability() per room)
+        │  create_room_booking()  [anon, rate-limited]
+        ▼
+  room_bookings (PENDING, source=WEBSITE) ── notifications → HOTELDESK/ADMIN
+        │
+        │  staff reviews on the Bookings page
+        ├─ cancel_room_booking(reason)  ──────────────────────► room_bookings (CANCELLED)
+        │
+        └─ confirm_room_booking() ──► room_bookings (CONFIRMED)
+                │  guest arrives
+                ├─ cancel_room_booking(reason) ───────────────► room_bookings (CANCELLED)
+                └─ check_in_room_booking() ──► room_bookings (CHECKED_IN)
+                        │  guest departs
+                        └─ check_out_room_booking() ──► room_bookings (CHECKED_OUT)
+
+  record_room_booking_payment() × N (partial/split, idempotent) ──► room_bookings.payment_status
+                                                                      UNPAID → PARTIALLY_PAID → PAID
+```
+
+`record_room_booking_payment()` can be called at any status up to `CHECKED_OUT`
+(there's no requirement to be `CHECKED_IN` before paying, unlike the restaurant
+billing flow's `request_bill` → `generate_invoice` ordering) — it simply caps the
+running total at `room_bookings.total_amount`. The guest's own browser never holds
+a durable session; to check status later they re-authenticate with
+`booking_reference` + `guest_phone` via `get_room_booking_status()`, the hotel
+equivalent of the QR flow's `request_token`.
+
 Key relationships enforced by foreign keys + constraints, not just application logic:
+
+- `room_bookings.room_id → rooms.id` (`on delete restrict` — a room with booking
+  history can't be deleted).
+- `room_booking_payments.booking_id → room_bookings.id` (`on delete cascade`).
+- `notifications.related_booking_id → room_bookings.id` (`on delete set null`).
 
 - `orders.table_id → restaurant_tables.id`, but only for `DINE_IN` orders
   (`check (order_type = 'DINE_IN' or table_id is null)`).

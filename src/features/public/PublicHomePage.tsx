@@ -5,6 +5,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/componen
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/common/EmptyState'
 import { PublicLayout, usePublicHotelInfo } from '@/features/public/PublicLayout'
+import { usePageMeta } from '@/hooks/usePageMeta'
 import { formatNPR } from '@/lib/currency'
 import type { PublicRoom } from '@/services/publicBooking'
 
@@ -15,9 +16,13 @@ function roomTypeLabel(room: PublicRoom): string {
 function RoomTeaserCard({ room }: { room: PublicRoom }) {
   return (
     <Card>
-      <div className="flex h-36 items-center justify-center bg-gradient-to-br from-primary/15 to-muted text-primary">
-        <BedDouble className="size-10" />
-      </div>
+      {room.image_url ? (
+        <img src={room.image_url} alt={room.name} className="h-36 w-full rounded-t-xl object-cover" />
+      ) : (
+        <div className="flex h-36 items-center justify-center bg-gradient-to-br from-primary/15 to-muted text-primary">
+          <BedDouble className="size-10" />
+        </div>
+      )}
       <CardHeader>
         <CardTitle>{room.name}</CardTitle>
         <p className="text-sm text-muted-foreground">{roomTypeLabel(room)}</p>
@@ -39,6 +44,11 @@ function RoomTeaserCard({ room }: { room: PublicRoom }) {
 }
 
 export function PublicHomePage() {
+  usePageMeta({
+    title: 'Home',
+    description: 'A comfortable stay and a relaxed place to eat, all under one roof. Book a room or view our menu.',
+  })
+
   const hotelQuery = usePublicHotelInfo()
   const hotel = hotelQuery.data
 

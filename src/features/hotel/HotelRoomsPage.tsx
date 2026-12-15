@@ -14,6 +14,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
+import { supabase } from '@/integrations/supabase/client'
 import { formatNPR } from '@/lib/currency'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
@@ -43,7 +44,27 @@ function RoomFormDialog({
   const [description, setDescription] = useState(room?.description ?? '')
   const [maxGuests, setMaxGuests] = useState(String(room?.max_guests ?? 2))
   const [nightlyRate, setNightlyRate] = useState(String(room?.nightly_rate ?? ''))
+  const [imageUrl, setImageUrl] = useState(room?.image_url ?? '')
+  const [uploading, setUploading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+
+  async function handleImageSelected(file: File | undefined) {
+    if (!file) return
+    setUploading(true)
+    try {
+      const ext = file.name.split('.').pop() || 'jpg'
+      const path = `${restaurantId}/${room?.id ?? crypto.randomUUID()}/${crypto.randomUUID()}.${ext}`
+      const { error: uploadError } = await supabase.storage.from('room-images').upload(path, file, { upsert: true })
+      if (uploadError) throw uploadError
+      const { data } = supabase.storage.from('room-images').getPublicUrl(path)
+      setImageUrl(data.publicUrl)
+    } catch (error) {
+      logClientError('HotelRoomsPage.handleImageSelected', error)
+      toast.error(getErrorMessage(error, 'Could not upload image'))
+    } finally {
+      setUploading(false)
+    }
+  }
 
   async function handleSubmit() {
     const rate = Number(nightlyRate)
@@ -65,6 +86,7 @@ function RoomFormDialog({
         description: description.trim() || null,
         max_guests: Number(maxGuests) || 1,
         nightly_rate: rate,
+        image_url: imageUrl || null,
         is_active: room?.is_active,
         sort_order: room?.sort_order,
       })
@@ -109,6 +131,18 @@ function RoomFormDialog({
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="room_description">Description</Label>
             <Textarea id="room_description" value={description} onChange={(e) => setDescription(e.target.value)} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="room_image_file">Photo (optional)</Label>
+            {imageUrl && <img src={imageUrl} alt="" className="h-24 w-24 rounded-md border object-cover" />}
+            <Input
+              id="room_image_file"
+              type="file"
+              accept="image/*"
+              disabled={uploading}
+              onChange={(e) => handleImageSelected(e.target.files?.[0])}
+            />
+            {uploading && <p className="text-muted-foreground text-sm">Uploading…</p>}
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div className="flex flex-col gap-1.5">

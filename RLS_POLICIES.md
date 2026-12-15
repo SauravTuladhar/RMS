@@ -7,10 +7,18 @@ operational — non-setup, non-billing — action), `0012` (lets a `RESERVED` ta
 seated the same way an `AVAILABLE` one is), `0013` (QR self-ordering — see
 [the anonymous access section](#anonymous-access-qr-self-ordering) below), `0014`
 (reconciles production drift in `0011`-`0013`), `0015` (extends FRONTDESK to
-Billing/Inventory/Expenses), and `0016` (adds rate limiting to the three RPCs granted
-to `anon`). This document explains the *why* behind each policy group — see
+Billing/Inventory/Expenses), `0016` (adds rate limiting to the three RPCs granted
+to `anon`), `0021`/`0022` (the hotel module — see
+[the hotel section](#hotel-module-rooms--room_bookings) and
+[the hotel anonymous access section](#anonymous-access-hotel-booking-site) below),
+`0023` (renames `WAITER`→`SERVICE` and `FRONTDESK`→`RESTRODESK` everywhere below,
+and rewrites `discounts_select`/`discounts_write`), and `0025` (merges `OWNER` into
+`ADMIN` — see the note at the end of this document). This document explains the
+*why* behind each policy group — see
 [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md#what-changed-after-0013) for what each of
-those later migrations actually changed.
+those later migrations actually changed. **Role names below are the current,
+post-`0023`/`0025` ones** (`SERVICE`, `RESTRODESK`, `ADMIN`, `HOTELDESK`) unless a
+sentence is explicitly talking about the pre-rename history.
 
 ## The core principle
 
@@ -29,13 +37,13 @@ dependency).
 
 ## Why writes mostly funnel through RPCs, not table policies
 
-For `orders`, `order_batches`, and `order_items`, **WAITER, FRONTDESK, and CHEF get
+For `orders`, `order_batches`, and `order_items`, **SERVICE, RESTRODESK, and CHEF get
 SELECT only** at the table level — no direct INSERT/UPDATE grant. Every state-changing
 action they take (submit an order, add items, progress an item's status, request a
 bill) goes through a `SECURITY DEFINER` RPC in `0009_rpc_functions.sql`. Those RPCs:
 
 1. Run with the table owner's privileges, so they are **not** subject to the
-   WAITER/FRONTDESK/CHEF-excluding table policies above — RLS isn't in their way.
+   SERVICE/RESTRODESK/CHEF-excluding table policies above — RLS isn't in their way.
 2. Do their own explicit authorization check at the top (`is_active_staff(...)`),
    so bypassing RLS does not mean bypassing authorization.
 3. Centralize every validation rule (legal status transitions, price lookups,
@@ -44,9 +52,9 @@ bill) goes through a `SECURITY DEFINER` RPC in `0009_rpc_functions.sql`. Those R
    and 20 ask for ("never trust role info from the client", "use idempotency for
    financial/order operations").
 
-OWNER/ADMIN keep a direct table-level write grant on these three tables (for
-corrections via the admin dashboard in a later phase), in addition to being able to
-call every RPC.
+ADMIN keeps a direct table-level write grant on these three tables (for
+corrections via the admin dashboard), in addition to being able to call every RPC.
+(Historically this was `OWNER/ADMIN`; `0025` merged `OWNER` into `ADMIN`.)
 
 The one exception is `order_items.status`: a defense-in-depth trigger
 (`order_items_protect_fields`) additionally guarantees that even if a CHEF-attributed
@@ -57,29 +65,30 @@ change — price, quantity, name, and which order/batch it belongs to cannot.
 
 | Table | SELECT | INSERT/UPDATE/DELETE |
 |---|---|---|
-| `restaurants` | any active staff of that restaurant | OWNER/ADMIN update only; created via `create_restaurant_and_owner()` RPC, never a raw insert |
-| `profiles` | self, or OWNER/ADMIN of the same restaurant | self may update own non-sensitive fields; only OWNER/ADMIN may change `role`/`restaurant_id`/`is_active` (enforced by the `profiles_prevent_privilege_escalation` trigger, which blocks even a self-update of those columns) |
-| `restaurant_settings` | any active staff (waiter cart needs the tax %) | OWNER/ADMIN only |
-| `restaurant_tables` | any active staff; `anon` may read via `resolve_table_by_qr()`'s own token check (not RLS) | OWNER/ADMIN direct (incl. table setup — create/edit/archive — which WAITER/FRONTDESK never get); WAITER/FRONTDESK change status only via the order RPCs (`create_order_with_items`, `close_table`, `hold_order_and_release_table`, `resume_held_order`, `merge_tables`, `transfer_order_table`) |
-| `menu_categories` / `menu_items` / `menu_item_variants` / `menu_item_addons` | any active staff; **also `anon`**, restricted to `is_active`/`is_available`/not-archived rows (added `0013`, for the QR self-order menu — see below) | OWNER/ADMIN only — waiters/chefs/frontdesk can never touch prices, confirming spec section 18 |
-| `orders` / `order_batches` / `order_items` | any active staff (restaurant-wide, for kitchen/floor coverage) | OWNER/ADMIN direct; WAITER/FRONTDESK/CHEF via RPCs only (see above). `force_close_order` (manager write-off) stays OWNER/ADMIN-only |
+| `restaurants` | any active staff of that restaurant | ADMIN update only; created via `create_restaurant_and_admin()` RPC (formerly `create_restaurant_and_owner()`, pre-`0025`), never a raw insert |
+| `profiles` | self, or ADMIN of the same restaurant (RESTRODESK also gets a same-restaurant SELECT, added `0019`) | self may update own non-sensitive fields; only ADMIN may change `role`/`restaurant_id`/`is_active` (enforced by the `profiles_prevent_privilege_escalation` trigger, which blocks even a self-update of those columns) |
+| `restaurant_settings` | any active staff (service cart needs the tax %) | ADMIN only |
+| `restaurant_tables` | any active staff; `anon` may read via `resolve_table_by_qr()`'s own token check (not RLS) | ADMIN direct (incl. table setup — create/edit/archive — which SERVICE/RESTRODESK never get); SERVICE/RESTRODESK change status only via the order RPCs (`create_order_with_items`, `close_table`, `hold_order_and_release_table`, `resume_held_order`, `merge_tables`, `transfer_order_table`) |
+| `menu_categories` / `menu_items` / `menu_item_variants` / `menu_item_addons` | any active staff; **also `anon`**, restricted to `is_active`/`is_available`/not-archived rows (added `0013`, for the QR self-order menu — see below) | ADMIN only — service staff/chefs/restrodesk can never touch prices, confirming spec section 18 |
+| `orders` / `order_batches` / `order_items` | any active staff (restaurant-wide, for kitchen/floor coverage) | ADMIN direct; SERVICE/RESTRODESK/CHEF via RPCs only (see above). `force_close_order` (manager write-off) stays ADMIN-only |
 | `order_item_status_history` / `order_status_history` | any active staff | nobody — populated only by the `AFTER UPDATE` triggers |
-| `discounts` | WAITER/FRONTDESK/OWNER/ADMIN (apply only) | OWNER/ADMIN only (define/edit) |
-| `invoices` / `invoice_items` / `payments` / `payment_refunds` | **OWNER/ADMIN only** | OWNER/ADMIN only, mostly via `generate_invoice`/`record_payment`/`process_refund`. CHEF, WAITER, and FRONTDESK have **no access at all**, per spec section 18 |
+| `discounts` | SERVICE/RESTRODESK/ADMIN (apply only) | RESTRODESK/ADMIN only (define/edit — SERVICE can apply but never author, current as of `0023`'s `discounts_select`/`discounts_write`) |
+| `invoices` / `invoice_items` / `payments` / `payment_refunds` | **ADMIN/RESTRODESK** (RESTRODESK added `0015` for cashier/billing duties) | ADMIN/RESTRODESK only, mostly via `generate_invoice`/`record_payment`/`process_refund`. CHEF and SERVICE have **no access at all**, per spec section 18 |
 | `notifications` | recipient (`recipient_id = self`) or broadcast to the caller's role | recipients may mark their own notification read; creation is RPC/trigger-only |
-| `customer_order_requests` | WAITER/FRONTDESK/OWNER/ADMIN (restaurant-wide) | **nobody, at the table level** — not even OWNER/ADMIN; every write is via `submit_customer_order_request()` (anon), `approve_customer_order_request()`/`reject_customer_order_request()` (staff) |
-| `inventory_ingredients` / `suppliers` / `purchases` / `recipes` | OWNER/ADMIN only | OWNER/ADMIN only |
-| `inventory_transactions` | OWNER/ADMIN only | system only, via `deduct_inventory_for_order()` |
-| `expenses` | OWNER/ADMIN only | OWNER/ADMIN only |
-| `audit_logs` | OWNER/ADMIN only | system only, via `write_audit_log()` |
+| `customer_order_requests` | SERVICE/RESTRODESK/ADMIN (restaurant-wide) | **nobody, at the table level** — not even ADMIN; every write is via `submit_customer_order_request()` (anon), `approve_customer_order_request()`/`reject_customer_order_request()` (staff) |
+| `inventory_ingredients` / `suppliers` / `purchases` / `recipes` | RESTRODESK/ADMIN (RESTRODESK added `0015`) | RESTRODESK/ADMIN |
+| `inventory_transactions` | RESTRODESK/ADMIN | system only, via `deduct_inventory_for_order()` |
+| `expenses` | RESTRODESK/ADMIN (RESTRODESK added `0015`) | RESTRODESK/ADMIN |
+| `audit_logs` | ADMIN only | system only, via `write_audit_log()` |
+| `rooms` / `room_bookings` / `room_booking_payments` | HOTELDESK/ADMIN (single combined `..._all` policy per table, added `0022`) | HOTELDESK/ADMIN direct (no RPC indirection needed for staff reads/writes — see below) |
 
 ## Defense-in-depth triggers (beyond row visibility)
 
 - **`profiles_prevent_privilege_escalation`** — blocks any change to `role`,
-  `restaurant_id`, or `is_active` unless the actor is an active OWNER/ADMIN of that
+  `restaurant_id`, or `is_active` unless the actor is an active ADMIN of that
   restaurant. Without this, the `profiles_update_self` policy (which lets a user edit
   their *own* row for legitimate reasons like changing their phone number) would also
-  let them silently promote themselves to OWNER.
+  let them silently promote themselves to ADMIN.
 - **`order_items_protect_fields`** — a CHEF-attributed update may only ever change
   `status`.
 - **`orders_prevent_terminal_status_change`** — once an order is `COMPLETED` or
@@ -114,9 +123,53 @@ auditable as possible:
     work, so one customer can never poll another's request.
   - `approve_customer_order_request()` / `reject_customer_order_request()` are
     `authenticated`-only (never granted to `anon`) and still do their own
-    `is_active_staff(restaurant_id, ['WAITER','FRONTDESK','OWNER','ADMIN'])` check —
+    `is_active_staff(restaurant_id, ['SERVICE','RESTRODESK','ADMIN'])` check —
     exactly the existing "RPC does its own authorization, RLS isn't the only gate"
     pattern used everywhere else in this file.
+
+## Hotel module (`rooms` / `room_bookings`)
+
+`0021_hoteldesk_role_and_booking_enum.sql` adds the `HOTELDESK` role;
+`0022_hotel_rooms_and_bookings.sql` adds the tables and policies. Unlike the
+order/invoice tables above, staff access to `rooms`, `room_bookings`, and
+`room_booking_payments` is a **direct table-level grant**, not funneled through
+RPCs — there's no equivalent need to centralize validation for simple CRUD on a
+room or a booking's status, the way there is for financial/order invariants:
+
+- `rooms_all`, `room_bookings_all`, `room_booking_payments_all` — each
+  `for all to authenticated using/with check is_active_staff(restaurant_id,
+  ['HOTELDESK','ADMIN'])`. One combined policy per table (not split
+  read/write like `discounts` or `invoices`) since there's no "apply but don't
+  define" distinction to make here — HotelDesk owns the whole booking lifecycle.
+- The five **staff RPCs** (`confirm_room_booking`, `cancel_room_booking`,
+  `check_in_room_booking`, `check_out_room_booking`, `record_room_booking_payment`)
+  exist to enforce *status-transition* invariants (e.g. only a `CONFIRMED` booking
+  can be checked in) and payment idempotency/balance-capping — not to gate table
+  access, which the direct RLS grant above already covers. Each still does its own
+  `is_active_staff` check regardless, consistent with every other RPC in this file.
+
+## Anonymous access (hotel booking site)
+
+`0022_hotel_rooms_and_bookings.sql` is the second place (after `0013`'s QR
+ordering) this app grants anything to `anon`, and follows the identical design:
+zero direct `anon` RLS grants on `rooms`/`room_bookings`/`room_booking_payments` —
+every anonymous interaction goes through a rate-limited `SECURITY DEFINER` RPC:
+
+- `get_public_hotel_info()` — reads the one active restaurant's public info plus
+  its active rooms; no restaurant-scoping parameter at all (single-property
+  deployment assumption, same simplification the public menu-read policies make).
+- `check_room_availability(room_id, check_in, check_out)` — read-only overlap
+  check, no write.
+- `create_room_booking(...)` — the only anonymous write path onto
+  `room_bookings`; validates dates, guest fields, capacity, and date-range overlap
+  itself before inserting a `PENDING` row and notifying `HOTELDESK`/`ADMIN`.
+- `get_room_booking_status(booking_reference, guest_phone)` — requires **both**
+  the reference and the exact phone number given at booking time, so knowing (or
+  guessing) the reference alone isn't enough to see someone else's booking — the
+  hotel equivalent of QR ordering's `request_token` gate.
+- All four are rate-limited via the same `enforce_rate_limit()` added in `0016`,
+  keyed by room id / restaurant / booking reference as appropriate — see
+  [API_DOCUMENTATION.md](./API_DOCUMENTATION.md) for the exact limits.
 
 ## Cross-restaurant isolation
 

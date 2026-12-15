@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import {
+  BedDouble,
   CheckCircle2,
   Download,
   Landmark,
+  Moon,
   Percent,
   Receipt,
   ShoppingBag,
@@ -27,7 +29,7 @@ import { CHART_COLORS } from '@/lib/chartColors'
 import { downloadCsv } from '@/lib/csv'
 import { formatNPR } from '@/lib/currency'
 import { downloadXlsx } from '@/lib/excel'
-import { getOrdersReport, getPaymentReport, getProductReport, getSalesReport, getStaffReport } from '@/services/reports'
+import { getHotelReport, getOrdersReport, getPaymentReport, getProductReport, getSalesReport, getStaffReport } from '@/services/reports'
 
 function SalesTab({ range }: { range: { from: Date; to: Date } }) {
   const restaurantId = useRestaurantId()
@@ -321,6 +323,96 @@ function PaymentsTab({ range }: { range: { from: Date; to: Date } }) {
   )
 }
 
+function HotelTab({ range }: { range: { from: Date; to: Date } }) {
+  const restaurantId = useRestaurantId()
+  const query = useQuery({
+    queryKey: ['hotelReport', restaurantId, range.from.toISOString(), range.to.toISOString()],
+    queryFn: () => getHotelReport(restaurantId, range),
+  })
+
+  if (query.isLoading) return <Skeleton className="h-64" />
+  if (!query.data) return <EmptyState title="Couldn't load hotel report" />
+  const r = query.data
+
+  if (r.totalBookings === 0) return <EmptyState title="No bookings in this range" />
+
+  const exportHeaders = ['Date', 'Total']
+  const exportRows = r.dailyBreakdown.map((d) => [d.date, d.total])
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" size="sm" onClick={() => downloadCsv('hotel-report.csv', exportHeaders, exportRows)}>
+          <Download /> Export CSV
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => downloadXlsx('hotel-report.xlsx', exportHeaders, exportRows)}>
+          <Download /> Export .xlsx
+        </Button>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatCard icon={BedDouble} label="Bookings" value={String(r.totalBookings)} />
+        <StatCard icon={Wallet} label="Revenue" value={formatNPR(r.totalRevenue)} />
+        <StatCard icon={Moon} label="Room-nights" value={String(r.totalNights)} />
+        <StatCard icon={TrendingUp} label="Avg booking value" value={formatNPR(r.avgBookingValue)} />
+      </div>
+      {r.dailyBreakdown.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Daily booking revenue</CardTitle>
+          </CardHeader>
+          <CardContent className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={r.dailyBreakdown}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="date" fontSize={12} />
+                <YAxis fontSize={12} />
+                <Tooltip formatter={(v) => formatNPR(Number(v))} />
+                <Bar dataKey="total" fill={CHART_COLORS[0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Room</TableHead>
+            <TableHead>Bookings</TableHead>
+            <TableHead>Revenue</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {r.byRoom.map((room) => (
+            <TableRow key={room.roomId}>
+              <TableCell>{room.name}</TableCell>
+              <TableCell>{room.bookings}</TableCell>
+              <TableCell>{formatNPR(room.revenue)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {r.byPaymentMethod.length > 0 && (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Payment method</TableHead>
+              <TableHead>Total</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {r.byPaymentMethod.map((m) => (
+              <TableRow key={m.method}>
+                <TableCell>{m.method}</TableCell>
+                <TableCell>{formatNPR(m.total)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </div>
+  )
+}
+
 export function AdminReportsPage() {
   const dateFilter = useDateRangeFilter('thisMonth')
 
@@ -335,6 +427,7 @@ export function AdminReportsPage() {
           <TabsTrigger value="products">Products</TabsTrigger>
           <TabsTrigger value="staff">Staff</TabsTrigger>
           <TabsTrigger value="payments">Payments</TabsTrigger>
+          <TabsTrigger value="hotel">Hotel</TabsTrigger>
         </TabsList>
         <TabsContent value="sales">
           <SalesTab range={dateFilter.range} />
@@ -350,6 +443,9 @@ export function AdminReportsPage() {
         </TabsContent>
         <TabsContent value="payments">
           <PaymentsTab range={dateFilter.range} />
+        </TabsContent>
+        <TabsContent value="hotel">
+          <HotelTab range={dateFilter.range} />
         </TabsContent>
       </Tabs>
     </div>

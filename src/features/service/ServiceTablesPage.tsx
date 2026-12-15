@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, Users } from 'lucide-react'
+import { Lock, Plus, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
+import { useAuth } from '@/features/auth/useAuth'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { CartDrawer } from '@/features/service/CartDrawer'
 import { MenuBrowser } from '@/features/service/MenuBrowser'
@@ -497,6 +498,9 @@ function TableOrderDialog({
   onChanged: () => void
 }) {
   const restaurantId = useRestaurantId()
+  const { profile } = useAuth()
+  const canApplyDiscount = profile?.role === 'ADMIN' || profile?.role === 'RESTRODESK'
+  const isAdmin = profile?.role === 'ADMIN'
   const [addOpen, setAddOpen] = useState(false)
   const [discountChoice, setDiscountChoice] = useState<string | null>(null)
 
@@ -624,29 +628,40 @@ function TableOrderDialog({
               ))}
             </div>
 
-            <div className="flex items-center gap-2">
-              <Select
-                value={discountChoice ?? NO_DISCOUNT}
-                onValueChange={(v) => setDiscountChoice(v === NO_DISCOUNT ? null : v)}
-              >
-                <SelectTrigger className="flex-1">
-                  <SelectValue placeholder="No discount" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NO_DISCOUNT}>No discount</SelectItem>
-                  {(discountsQuery.data ?? [])
-                    .filter((d) => d.is_active)
-                    .map((d) => (
-                      <SelectItem key={d.id} value={d.id}>
-                        {d.name}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-              <Button variant="outline" size="sm" onClick={handleApplyDiscount}>
-                Apply
-              </Button>
-            </div>
+            {canApplyDiscount && (
+              <div className="flex items-center gap-2">
+                <Select
+                  value={discountChoice ?? NO_DISCOUNT}
+                  onValueChange={(v) => setDiscountChoice(v === NO_DISCOUNT ? null : v)}
+                >
+                  <SelectTrigger className="flex-1">
+                    <SelectValue placeholder="No discount" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NO_DISCOUNT}>No discount</SelectItem>
+                    {(discountsQuery.data ?? [])
+                      .filter((d) => d.is_active)
+                      .map((d) => {
+                        const locked = d.requires_authorization && !isAdmin
+                        return (
+                          <SelectItem key={d.id} value={d.id} disabled={locked}>
+                            {locked ? (
+                              <span className="flex items-center gap-1.5">
+                                <Lock className="size-3.5" /> {d.name} — Requires admin authorization
+                              </span>
+                            ) : (
+                              d.name
+                            )}
+                          </SelectItem>
+                        )
+                      })}
+                  </SelectContent>
+                </Select>
+                <Button variant="outline" size="sm" onClick={handleApplyDiscount}>
+                  Apply
+                </Button>
+              </div>
+            )}
 
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1" onClick={() => setAddOpen(true)}>

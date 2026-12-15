@@ -8,6 +8,7 @@ export interface PublicRoom {
   description: string | null
   max_guests: number
   nightly_rate: number
+  image_url: string | null
 }
 
 export interface PublicHotelInfo {
@@ -17,6 +18,7 @@ export interface PublicHotelInfo {
   phone: string | null
   email: string | null
   logo_url: string | null
+  hours_text: string | null
   rooms: PublicRoom[]
 }
 

@@ -10,12 +10,18 @@ a login.
 
 | Role | What they do | Where they land after login |
 |---|---|---|
-| **Owner** | Everything — the first account, created during signup. Owns the restaurant. | `/admin/dashboard` |
-| **Admin** | Same screens as Owner (billing, tables, menu, staff, reports, inventory, expenses, settings). | `/admin/dashboard` |
-| **Waiter** | Seats guests, takes orders, serves items, applies discounts, requests bills, holds/merges/clears tables, approves customer self-order requests. Cannot set up tables or create discount codes, or force-close a bill. | `/waiter/dashboard` |
-| **FrontDesk** | Exactly the same day-to-day actions as Waiter (same screens, same buttons). The difference from Waiter is only in how a restaurant chooses to staff the role — the app treats them identically. | `/frontdesk/dashboard` |
+| **Admin** | Everything — the first account, created during signup. Owns the restaurant (billing, tables, menu, staff, reports, inventory, expenses, settings, hotel rooms/bookings, error log). | `/admin/dashboard` |
+| **Service** | Seats guests, takes orders, serves items, applies discounts, requests bills, holds/merges/clears tables, approves customer self-order requests. Cannot set up tables or create discount codes, or force-close a bill. | `/service/dashboard` |
+| **RestroDesk** | The same floor/ordering actions as Service, plus billing, inventory, and expenses access (cashier/front-desk duties) — generate invoices, record payments/refunds, record purchases. Still can't set up tables, create discount codes, or force-close a bill. | `/restrodesk/dashboard` |
 | **Chef** | Works the kitchen queue: accepts, prepares, and marks items ready. | `/chef/dashboard` |
+| **HotelDesk** | Manages rooms and bookings for the hotel module — confirms/cancels bookings, checks guests in/out, records payments. | `/hoteldesk/dashboard` |
 | *(no login)* **Customer** | Scans a table's QR code to browse the menu and send an order request from their own phone. | `/order/...` (the link on the table) |
+| *(no login)* **Hotel guest** | Visits the public booking site to check room availability and book a room, no account needed. | `/`, `/rooms`, `/book`, `/restaurant` |
+
+> The `Owner` role from earlier versions of this app was merged into `Admin` — there's
+> now a single restaurant-manager role. `Waiter` and `FrontDesk` were renamed to
+> `Service` and `RestroDesk` — the old `/waiter/*`/`/frontdesk/*` links still work and
+> redirect to the new ones.
 
 Every screen shows your role and name in the top-right corner; click your avatar to
 **Sign out**.
@@ -24,15 +30,15 @@ Every screen shows your role and name in the top-right corner; click your avatar
 
 - **First time setting up a restaurant**: go to `/signup`, fill in the restaurant
   name and your name/email/password, and confirm your email. You'll land on
-  `/complete-setup`, which finishes automatically and makes you the **Owner**.
-- **Everyone else** (Admin, Waiter, FrontDesk, Chef): an Owner or Admin creates your
+  `/complete-setup`, which finishes automatically and makes you the **Admin**.
+- **Everyone else** (Service, RestroDesk, Chef, HotelDesk): an Admin creates your
   login from **Staff** (see below) and shares a temporary password with you. Sign in
   at `/login` with that email/password.
 - Forgot your password? Use **Forgot password?** on the login page.
 
 ---
 
-## Owner / Admin guide
+## Admin guide
 
 ### Dashboard
 A quick snapshot of the restaurant — today's orders, revenue, and anything that
@@ -63,39 +69,57 @@ see the [Customer self-ordering](#customer-self-ordering-qr-code) section below.
 Build the menu: categories (with display order), items (price, description, photo,
 vegetarian flag, availability), variants (e.g. Regular/Fried/Jhol at different
 prices), and add-ons (e.g. extra cheese). Toggling **Available** off hides an item
-from Waiter/FrontDesk ordering and the customer self-order menu immediately.
+from Service/RestroDesk ordering and the customer self-order menu immediately.
 
 ### Billing
-Three tabs:
+Three tabs (RestroDesk has this same screen at `/restrodesk/billing`):
 - **To invoice** — orders with a bill requested; apply a discount and generate the
   invoice.
 - **Invoices** — every invoice, with payment recording (supports partial/split
   payments) and refunds.
-- **Discounts** — create/edit the discount codes Waiter and FrontDesk can apply to an
-  order (they can only *apply* one you've defined here, never create their own).
+- **Discounts** — create/edit discount codes. Both Admin and RestroDesk can define
+  one here; Service can only *apply* a discount someone else defined, never create
+  its own.
 
 ### Staff
-**Add staff** creates a login for `ADMIN`, `WAITER`, `FRONTDESK`, or `CHEF` and shows
-a one-time temporary password — share it with that person; they should change it
-after their first login. **Edit** on any existing staff row lets you change their
-name/phone/role or deactivate them (deactivating blocks login without deleting their
-history).
+**Add staff** creates a login for `ADMIN`, `SERVICE`, `RESTRODESK`, `CHEF`, or
+`HOTELDESK` and shows a one-time temporary password — share it with that person;
+they should change it after their first login. **Edit** on any existing staff row
+lets you change their name/phone/role or deactivate them (deactivating blocks login
+without deleting their history).
 
 ### Reports, Inventory, Expenses, Settings
 - **Reports** — sales and inventory summaries over a date range, exportable.
 - **Inventory** — ingredients, suppliers, purchases, and stock levels; low-stock
-  notifications can be toggled in Settings.
+  notifications can be toggled in Settings. RestroDesk has this same screen at
+  `/restrodesk/inventory`.
 - **Expenses** — log operating costs by category (rent, electricity, salary, etc.).
+  RestroDesk has this same screen at `/restrodesk/expenses`.
 - **Settings** — currency, tax %, service charge %, invoice numbering prefix, and
-  low-stock notification toggle.
+  low-stock notification toggle. Admin only.
+
+### Hotel Rooms & Hotel Bookings
+Admin can also manage the hotel module directly, at `/admin/hotel/rooms` and
+`/admin/hotel/bookings` — the exact same screens HotelDesk uses day to day (see the
+[HotelDesk guide](#hoteldesk-guide) below for what they do).
+
+### Error Log
+A read-only feed of client-side errors reported from the frontend's `ErrorBoundary`
+and RPC catch blocks (including from the anonymous customer and hotel-guest pages) —
+useful for spotting a recurring failure without needing server log access.
 
 ---
 
-## Waiter & FrontDesk guide
+## Service & RestroDesk guide
 
-Waiter and FrontDesk see the exact same four screens: **Dashboard**, **Tables**,
-**Orders** ("My orders" — only orders you personally created), **Menu**, and
-**Notifications**.
+Service sees four screens: **Dashboard**, **Tables**, **Orders** ("My orders" —
+only orders you personally created), **Menu**, and **Notifications**. RestroDesk
+sees those same screens (seating/ordering works identically — see below) plus
+**Billing**, **Inventory**, and **Expenses**, reusing the exact same screens Admin
+uses (see the [Admin guide](#admin-guide) above) — RestroDesk handles cashier/
+front-desk duties day to day, on top of the floor work. Neither role can set up
+tables, create a table's QR code, or force-close an unpaid bill — those stay
+Admin-only.
 
 ### Seating and ordering
 - Click an **Available** or **Reserved** table to seat a guest and start an order —
@@ -145,6 +169,63 @@ alerts.
 
 ---
 
+## HotelDesk guide
+
+HotelDesk manages the hotel module's day-to-day: **Dashboard**, **Rooms**,
+**Bookings**, and **Notifications**. Admin can reach the same two screens at
+`/admin/hotel/rooms` and `/admin/hotel/bookings`.
+
+### Dashboard
+Today's check-ins and check-outs, and how many bookings are awaiting confirmation,
+with a quick list of those pending bookings and a **Confirm** button right there.
+
+### Rooms
+Set up the rooms available to book: name, type (private kitchen vs. a cozy room
+with a shared bathroom), description, an optional photo, max guests, and nightly
+rate. **Deactivate** hides a room from the public booking site and the Admin/
+HotelDesk booking form without deleting its booking history.
+
+### Bookings
+Every booking, staff-entered or from the public site, shown with its guest, dates,
+guest count, total, and status. The action available depends on where a booking is
+in its lifecycle:
+- **Pending** → **Confirm** or **Cancel**.
+- **Confirmed** → **Check in** or **Cancel**.
+- **Checked in** → **Check out**.
+- **Record payment** is available any time before the booking is fully paid —
+  supports partial payments, same as restaurant billing.
+
+A cancellation asks for an optional reason, which is stored on the booking (there's
+no guest-facing notification for it today — tell the guest directly if they
+booked by phone/online).
+
+### Notifications
+New-booking alerts (from the public booking site) show up here.
+
+---
+
+## Public hotel booking (no login)
+
+No login needed — this is the public-facing site at `/`, where a guest can book a
+room directly.
+
+1. **Home** (`/`) — a landing page with a short pitch, a teaser of the available
+   rooms, and links to **Book your stay** and **View menu / restaurant**.
+2. **Rooms** (`/rooms`) — browse all active rooms with photos, type, and nightly
+   rate.
+3. **Book your stay** (`/book`) — pick a room and dates (availability is checked
+   live), enter guest name/email/phone/party size and any special requests, and
+   submit. The booking starts out **Pending** until HotelDesk confirms it. The same
+   page has an **"Already booked? Look up your booking"** form — enter the booking
+   reference code (shown after booking) and the phone number used at booking time to
+   see its current status and payment status. Neither the reference nor the phone
+   number alone is enough — both are required, so no one else can look up your
+   booking.
+4. **Restaurant** (`/restaurant`) — the public-facing restaurant info/menu page for
+   guests (and walk-ins) who'd rather eat than book a room.
+
+---
+
 ## Customer self-ordering (QR code)
 
 No login needed — this is what a diner sees after scanning the code printed on their
@@ -156,9 +237,9 @@ table.
    fresh one.
 2. **Browse the menu and add items to the cart** — optionally enter your name and
    party size first.
-3. **Send order to waiter.** The page switches to a status screen:
-   - **"Sent to your waiter"** — pending review. The page updates on its own, no
-     need to refresh.
+3. **Send order to service staff.** The page switches to a status screen:
+   - **"Sent to your service staff"** — pending review. The page updates on its own,
+     no need to refresh.
    - **"Order approved!"** — a staff member accepted it; it's now in the kitchen
      like any other order, and the page shows its live status.
    - **"Order not accepted"** — rejected, with the reason the staff member gave.
@@ -172,7 +253,7 @@ see or interfere with your order's status.
 ## Troubleshooting / FAQ
 
 - **I can't log in.** Confirm your email was verified (check for a confirmation
-  email after signup) and that your account hasn't been deactivated by an Owner/Admin
+  email after signup) and that your account hasn't been deactivated by an Admin
   (ask them to check Staff). Use **Forgot password?** if needed.
 - **A table I need to order on shows "not available."** Only `Available` and
   `Reserved` tables can start a new order directly; an `Occupied`/`Bill
@@ -186,7 +267,10 @@ see or interfere with your order's status.
 - **I approved/rejected a customer request by mistake.** There's no "undo" — an
   approved request is now a normal order (correct it the way you'd correct any
   order); a rejected one simply tells the customer to try again or ask staff.
-- **FrontDesk can't do something I expected.** FrontDesk has the identical
-  permissions to Waiter, by design — if an action is missing, it's missing for
-  Waiter too, and is likely an Owner/Admin-only action (table setup, discount-code
-  creation, force-closing an unpaid order, billing).
+- **RestroDesk can't do something I expected.** RestroDesk has every operational
+  permission Service has, plus billing/inventory/expenses — but table setup, QR
+  code regeneration, and force-closing an unpaid order stay Admin-only for every
+  non-Admin role.
+- **Service can't create a discount code.** That's by design — Service can only
+  *apply* a discount code that Admin or RestroDesk already created; only
+  Admin/RestroDesk can author one (Billing → Discounts).

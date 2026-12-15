@@ -41,6 +41,7 @@ export type NotificationType =
   | 'GENERAL'
   | 'CUSTOMER_ORDER_REQUEST'
   | 'NEW_BOOKING'
+  | 'HOLD_EXPIRED'
 export type CustomerOrderRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
 export type RoomType = 'ROOM_WITH_KITCHEN' | 'ROOM_ONLY'
 export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED'
@@ -63,6 +64,7 @@ type RestaurantRow = {
   phone: string | null
   email: string | null
   logo_url: string | null
+  hours_text: string | null
   is_active: boolean
   created_at: string
   updated_at: string
@@ -75,6 +77,7 @@ type RestaurantInsert = {
   phone?: string | null
   email?: string | null
   logo_url?: string | null
+  hours_text?: string | null
   is_active?: boolean
   created_at?: string
   updated_at?: string
@@ -308,6 +311,7 @@ type OrderRow = {
   held_note: string | null
   held_at: string | null
   held_table_id: string | null
+  held_expiry_notified: boolean
   write_off_reason: string | null
   write_off_at: string | null
   write_off_by: string | null
@@ -338,6 +342,7 @@ type OrderInsert = {
   held_note?: string | null
   held_at?: string | null
   held_table_id?: string | null
+  held_expiry_notified?: boolean
   write_off_reason?: string | null
   write_off_at?: string | null
   write_off_by?: string | null
@@ -621,6 +626,7 @@ type RoomRow = {
   description: string | null
   max_guests: number
   nightly_rate: number
+  image_url: string | null
   is_active: boolean
   sort_order: number
   created_at: string
@@ -634,6 +640,7 @@ type RoomInsert = {
   description?: string | null
   max_guests?: number
   nightly_rate: number
+  image_url?: string | null
   is_active?: boolean
   sort_order?: number
   created_at?: string
@@ -1103,6 +1110,7 @@ export type Database = {
         Returns: string
       }
       get_public_hotel_info: { Args: Record<string, never>; Returns: Json }
+      get_public_menu: { Args: { p_restaurant_id: string }; Returns: Json }
       check_room_availability: {
         Args: { p_room_id: string; p_check_in: string; p_check_out: string }
         Returns: boolean

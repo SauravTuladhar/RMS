@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
+import { Receipt as ReceiptIcon } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -15,7 +16,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
+import { StatCard } from '@/components/common/StatCard'
 import { StatusBadge } from '@/components/common/StatusBadge'
+import { usePendingInvoiceCount } from '@/hooks/usePendingInvoiceCount'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { formatNPR } from '@/lib/currency'
 import { getErrorMessage } from '@/lib/errorMessage'
@@ -542,9 +545,21 @@ function DiscountsTab() {
 }
 
 export function AdminBillingPage() {
+  const restaurantId = useRestaurantId()
+  const pendingInvoiceCountQuery = usePendingInvoiceCount(restaurantId)
+  const pendingInvoiceCount = pendingInvoiceCountQuery.data ?? 0
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="Billing" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <StatCard
+          icon={ReceiptIcon}
+          label="Awaiting invoice"
+          value={pendingInvoiceCountQuery.isLoading ? '—' : String(pendingInvoiceCount)}
+          warn={pendingInvoiceCount > 0}
+        />
+      </div>
       <Tabs defaultValue="to-invoice">
         <TabsList>
           <TabsTrigger value="to-invoice">To invoice</TabsTrigger>

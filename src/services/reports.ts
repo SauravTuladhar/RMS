@@ -169,3 +169,62 @@ export async function getPaymentReport(restaurantId: string, range: DateRange) {
 
   return { byMethod: [...byMethod.entries()].map(([method, total]) => ({ method, total })) }
 }
+
+export async function getHotelReport(restaurantId: string, range: DateRange) {
+  const { data: bookings, error } = await supabase
+    .from('room_bookings')
+    .select('room_id,nights,total_amount,check_in')
+    .eq('restaurant_id', restaurantId)
+    .neq('status', 'CANCELLED')
+    .gte('check_in', range.from.toISOString().slice(0, 10))
+    .lte('check_in', range.to.toISOString().slice(0, 10))
+  if (error) throw error
+
+  const totalBookings = bookings.length
+  const totalRevenue = bookings.reduce((s, b) => s + b.total_amount, 0)
+  const totalNights = bookings.reduce((s, b) => s + b.nights, 0)
+  const avgBookingValue = totalBookings > 0 ? totalRevenue / totalBookings : 0
+
+  const roomIds = [...new Set(bookings.map((b) => b.room_id))]
+  const { data: rooms, error: roomsError } =
+    roomIds.length > 0
+      ? await supabase.from('rooms').select('id,name').eq('restaurant_id', restaurantId).in('id', roomIds)
+      : { data: [] as { id: string; name: string }[], error: null }
+  if (roomsError) throw roomsError
+  const nameById = new Map(rooms.map((r) => [r.id, r.name]))
+
+  const byRoomMap = new Map<string, { roomId: string; name: string; bookings: number; revenue: number }>()
+  for (const b of bookings) {
+    const existing = byRoomMap.get(b.room_id) ?? {
+      roomId: b.room_id,
+      name: nameById.get(b.room_id) ?? 'Unknown',
+      bookings: 0,
+      revenue: 0,
+    }
+    existing.bookings += 1
+    existing.revenue += b.total_amount
+    byRoomMap.set(b.room_id, existing)
+  }
+  const byRoom = [...byRoomMap.values()].sort((a, b) => b.revenue - a.revenue)
+
+  const { data: payments, error: paymentsError } = await supabase
+    .from('room_booking_payments')
+    .select('method,amount')
+    .eq('restaurant_id', restaurantId)
+    .gte('paid_at', range.from.toISOString())
+    .lte('paid_at', range.to.toISOString())
+  if (paymentsError) throw paymentsError
+
+  const byPaymentMethodMap = new Map<string, number>()
+  for (const p of payments) byPaymentMethodMap.set(p.method, (byPaymentMethodMap.get(p.method) ?? 0) + p.amount)
+  const byPaymentMethod = [...byPaymentMethodMap.entries()].map(([method, total]) => ({ method, total }))
+
+  const byDay = new Map<string, number>()
+  for (const b of bookings) {
+    const day = b.check_in.slice(0, 10)
+    byDay.set(day, (byDay.get(day) ?? 0) + b.total_amount)
+  }
+  const dailyBreakdown = [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, total]) => ({ date, total }))
+
+  return { totalBookings, totalRevenue, totalNights, avgBookingValue, byRoom, byPaymentMethod, dailyBreakdown }
+}

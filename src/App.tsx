@@ -53,8 +53,9 @@ const HotelBookingsPage = lazy(() => import('@/features/hotel/HotelBookingsPage'
 const PublicRoomsPage = lazy(() => import('@/features/public/PublicRoomsPage').then((m) => ({ default: m.PublicRoomsPage })))
 const PublicBookingPage = lazy(() => import('@/features/public/PublicBookingPage').then((m) => ({ default: m.PublicBookingPage })))
 const PublicRestaurantPage = lazy(() => import('@/features/public/PublicRestaurantPage').then((m) => ({ default: m.PublicRestaurantPage })))
+const PublicMenuPage = lazy(() => import('@/features/public/PublicMenuPage').then((m) => ({ default: m.PublicMenuPage })))
 
-const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })))
+const NotFoundPage = lazy(() => import('@/features/shared/NotFoundPage').then((m) => ({ default: m.NotFoundPage })))
 
 function RouteFallback() {
   return (
@@ -109,6 +110,7 @@ function App() {
         <Route path="/rooms" element={<PublicRoomsPage />} />
         <Route path="/book" element={<PublicBookingPage />} />
         <Route path="/restaurant" element={<PublicRestaurantPage />} />
+        <Route path="/menu" element={<PublicMenuPage />} />
 
         <Route element={<RoleLayout roles={['ADMIN']} navItems={ADMIN_NAV} />}>
           <Route path="/admin/dashboard" element={<AdminDashboardPage />} />

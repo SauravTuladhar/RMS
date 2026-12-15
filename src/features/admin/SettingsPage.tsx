@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Textarea } from '@/components/ui/textarea'
 import { DateRangeFilter } from '@/components/common/DateRangeFilter'
 import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
@@ -85,6 +86,7 @@ export function AdminSettingsPage() {
     phone: string
     email: string
     logo_url: string
+    hours_text: string
   } | null>(null)
   const [settingsForm, setSettingsForm] = useState<{
     tax_percent: string
@@ -104,6 +106,7 @@ export function AdminSettingsPage() {
       phone: restaurantQuery.data.phone ?? '',
       email: restaurantQuery.data.email ?? '',
       logo_url: restaurantQuery.data.logo_url ?? '',
+      hours_text: restaurantQuery.data.hours_text ?? '',
     })
   }
   if (settingsForm === null && settingsQuery.data) {
@@ -125,6 +128,7 @@ export function AdminSettingsPage() {
         address: restaurantForm.address.trim() || null,
         phone: restaurantForm.phone.trim() || null,
         email: restaurantForm.email.trim() || null,
+        hours_text: restaurantForm.hours_text.trim() || null,
       })
       toast.success('Restaurant details updated')
       void queryClient.invalidateQueries({ queryKey: ['restaurant', restaurantId] })
@@ -249,6 +253,15 @@ export function AdminSettingsPage() {
                       <Label>Email</Label>
                       <Input value={restaurantForm.email} onChange={(e) => setRestaurantForm({ ...restaurantForm, email: e.target.value })} />
                     </div>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label>Hours</Label>
+                    <Textarea
+                      placeholder={'e.g. 7:00 AM - 10:00 PM, open every day'}
+                      value={restaurantForm.hours_text}
+                      onChange={(e) => setRestaurantForm({ ...restaurantForm, hours_text: e.target.value })}
+                    />
+                    <p className="text-muted-foreground text-xs">Shown on the public restaurant page.</p>
                   </div>
                   <Button onClick={handleSaveRestaurant} disabled={savingRestaurant} className="w-fit">
                     {savingRestaurant ? 'Saving…' : 'Save restaurant details'}

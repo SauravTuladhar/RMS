@@ -33,6 +33,11 @@ export async function listBillableOrders(restaurantId: string) {
   return orders.filter((order) => !invoicedOrderIds.has(order.id))
 }
 
+export async function countPendingInvoices(restaurantId: string): Promise<number> {
+  const orders = await listBillableOrders(restaurantId)
+  return orders.filter((order) => order.order_status === 'BILL_REQUESTED').length
+}
+
 export async function generateInvoice(orderId: string) {
   const { data, error } = await supabase.rpc('generate_invoice', { p_order_id: orderId })
   if (error) throw error

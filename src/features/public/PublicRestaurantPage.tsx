@@ -1,9 +1,19 @@
 import { Clock, Mail, MapPin, Phone, UtensilsCrossed } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PublicLayout, usePublicHotelInfo } from '@/features/public/PublicLayout'
+import { usePageMeta } from '@/hooks/usePageMeta'
+
+const FALLBACK_HOURS = 'Please contact us for current hours.'
 
 export function PublicRestaurantPage() {
+  usePageMeta({
+    title: 'Restaurant',
+    description: 'Hours, contact details, and our full menu for the restaurant, open to guests and walk-ins alike.',
+  })
+
   const hotelQuery = usePublicHotelInfo()
   const hotel = hotelQuery.data
 
@@ -31,8 +41,13 @@ export function PublicRestaurantPage() {
             </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-1 text-sm text-muted-foreground">
-            <p className="text-base font-medium text-foreground">7:00 AM &ndash; 10:00 PM</p>
-            <p>Open every day of the week</p>
+            {hotelQuery.isLoading ? (
+              <Skeleton className="h-6 w-40" />
+            ) : (
+              <p className="whitespace-pre-line text-base font-medium text-foreground">
+                {hotel?.hours_text || FALLBACK_HOURS}
+              </p>
+            )}
           </CardContent>
         </Card>
 
@@ -43,11 +58,14 @@ export function PublicRestaurantPage() {
               <CardTitle>What to expect</CardTitle>
             </div>
           </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
+          <CardContent className="flex flex-col gap-3 text-sm text-muted-foreground">
             <p>
               A relaxed, all-day menu of local and international favorites, made with fresh ingredients and served
               in a warm, welcoming dining room.
             </p>
+            <Button variant="outline" size="sm" className="w-fit" asChild>
+              <Link to="/menu">View menu</Link>
+            </Button>
           </CardContent>
         </Card>
 

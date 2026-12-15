@@ -1,9 +1,9 @@
 # Restaurant Management System (RMS)
 
-A multi-role restaurant management system — Owner/Admin, Waiter, FrontDesk, and
-Chef/Kitchen dashboards, plus QR-code customer self-ordering — built on React,
-TypeScript, Vite, Tailwind CSS, shadcn/ui, and Supabase (Postgres, Auth, Realtime,
-Storage).
+A multi-role restaurant **and hotel** management system — Admin, Service/RestroDesk,
+Chef/Kitchen, and HotelDesk dashboards, plus QR-code customer self-ordering and a
+public hotel booking site — built on React, TypeScript, Vite, Tailwind CSS,
+shadcn/ui, and Supabase (Postgres, Auth, Realtime, Storage).
 
 ## Status
 
@@ -19,25 +19,37 @@ for the full specification). Completed so far:
   [RLS_POLICIES.md](./RLS_POLICIES.md), and [DATABASE_SETUP.md](./DATABASE_SETUP.md).
 - **Phase 3 — Frontend**: authentication (login/signup/forgot/reset/complete-setup),
   role-based routing and guards, and the dashboards —
-  - **Admin/Owner**: dashboard, orders, billing, tables (incl. QR code
+  - **Admin**: dashboard, orders, billing, tables (incl. QR code
     view/print/regenerate per table), menu, categories, staff, reports, inventory,
-    expenses, settings.
-  - **Waiter** and **FrontDesk**: the same dashboard pages (FrontDesk is the same
-    operational permission set as Waiter — seat/order/hold/merge/clear tables, apply
+    expenses, settings. (The separate `OWNER` role was operationally merged into
+    `ADMIN` in migration `0025` — there's now a single restaurant-manager role.)
+  - **Service** and **RestroDesk**: the same dashboard pages (RestroDesk is the same
+    operational permission set as Service — seat/order/hold/merge/clear tables, apply
     discounts, mark items served — just without table setup or discount-code
     authoring) — dashboard, tables, menu browsing + cart, order placement,
-    notifications, reviewing/approving customer self-order requests.
+    notifications, reviewing/approving customer self-order requests. (Renamed from
+    `WAITER`/`FRONTDESK` in migration `0023`; the old `/waiter/*` and `/frontdesk/*`
+    URLs still redirect to `/service/*`/`/restrodesk/*`.)
   - **Chef/Kitchen**: dashboard, live order queue, completed orders, notifications.
 
   Each dashboard is backed by a `services/` data-access layer that wraps the
   Supabase RPCs and tables, with realtime updates via `useRealtimeTable`.
 - **Phase 4 — QR self-ordering**: each table gets a unique, scannable link a customer
   can use to browse the menu and submit an order from their own phone with no login.
-  The request lands as a pending item a Waiter/FrontDesk reviews and approves/rejects
-  from the Tables page; an approved request becomes a normal order through the exact
-  same kitchen pipeline as a staff-entered one, and the customer sees a live status
-  page (Pending → Approved/Rejected). See [USER_GUIDE.md](./USER_GUIDE.md) for the
-  walkthrough.
+  The request lands as a pending item a Service/RestroDesk staffer reviews and
+  approves/rejects from the Tables page; an approved request becomes a normal order
+  through the exact same kitchen pipeline as a staff-entered one, and the customer
+  sees a live status page (Pending → Approved/Rejected). See
+  [USER_GUIDE.md](./USER_GUIDE.md) for the walkthrough.
+- **Phase 5 — Hotel module**: a parallel room-booking business line alongside the
+  restaurant — `src/features/hotel/` (dashboard, rooms, bookings) for the new
+  **HotelDesk** role, backed by the `rooms`/`room_bookings`/`room_booking_payments`
+  tables and their RPCs (`confirm_room_booking`, `cancel_room_booking`,
+  `check_in_room_booking`, `check_out_room_booking`, `record_room_booking_payment` —
+  see [API_DOCUMENTATION.md](./API_DOCUMENTATION.md)), plus a public, unauthenticated
+  booking site (`/`, `/rooms`, `/book`, `/restaurant`) where a guest checks room
+  availability and books with no login, then looks up their booking status with
+  their reference code + phone number. See migrations `0021`/`0022`.
 
 - **Tests**: Vitest unit tests (`tests/unit`) and a live-backend Playwright E2E suite
   (`tests/e2e`) covering QR ordering, staff creation, and the FrontDesk role — see
@@ -88,19 +100,21 @@ src/
     ui/         shadcn/ui primitives
   features/
     auth/       login, signup, forgot/reset password, complete-setup, AuthProvider/useAuth
-    admin/      Owner/Admin dashboard pages (orders, billing, tables + QR codes, menu, staff, reports, inventory, expenses, settings)
-    waiter/     Waiter/FrontDesk dashboard pages, menu browser, order cart (both roles mount the same components under /waiter and /frontdesk)
+    admin/      Admin dashboard pages (orders, billing, tables + QR codes, menu, categories, staff, reports, inventory, expenses, settings, error log) — also mounts the hotel rooms/bookings pages under /admin/hotel/*
+    service/    Service dashboard pages, menu browser, order cart (RestroDesk reuses these plus a couple of Admin pages under /restrodesk/* — it has no feature folder of its own, see CLAUDE.md)
+    hotel/      HotelDesk dashboard pages (dashboard, rooms, bookings)
     chef/       Chef/Kitchen dashboard pages (live queue, completed orders)
     customer/   public, unauthenticated QR self-order page (CustomerOrderPage)
+    public/     public, unauthenticated hotel booking site (home, rooms, booking form, restaurant info)
+    shared/     small shared route components not tied to one role (NotFoundPage)
   hooks/        useRestaurantId, useRealtimeTable, useDateRangeFilter
   integrations/supabase/   Supabase client + generated/hand-written types
   lib/          generic helpers (cn, currency, dateRanges, csv, excel, queryClient)
-  services/     data-access layer wrapping Supabase tables/RPCs (orders, billing, menu, tables, inventory, expenses, staff, reports, notifications, settings, audit, customerRequests, customerOrdering)
+  services/     data-access layer wrapping Supabase tables/RPCs (orders, billing, menu, tables, inventory, expenses, staff, reports, notifications, settings, audit, customerRequests, customerOrdering, hotel, publicBooking, errorLogs)
   routes/       route definitions, role-based guards, nav items, role-home redirects
-  pages/        top-level route components (NotFoundPage)
 
 supabase/
-  migrations/   version-controlled SQL, applied in order (0001–0013)
+  migrations/   version-controlled SQL, applied in order (0001–0027)
   functions/    Edge Functions (service-role operations, e.g. create-staff)
   seed.sql      development seed data
 
@@ -112,7 +126,8 @@ tests/
 ## Documentation
 
 - [USER_GUIDE.md](./USER_GUIDE.md) — how to actually use the app, role by role
-  (Owner/Admin, Waiter/FrontDesk, Chef) plus the customer QR self-ordering flow.
+  (Admin, Service/RestroDesk, Chef, HotelDesk) plus the customer QR self-ordering
+  flow and the public hotel booking site.
 - [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md) — every table, column, and constraint.
 - [DATABASE_RELATIONSHIPS.md](./DATABASE_RELATIONSHIPS.md) — how the order → invoice →
   payment lifecycle and multi-tenancy fit together.
@@ -120,7 +135,7 @@ tests/
 - [DATABASE_SETUP.md](./DATABASE_SETUP.md) — creating a Supabase project, applying
   migrations, seeding data, creating the first Owner.
 - [SETUP_GUIDE.md](./SETUP_GUIDE.md) — full local setup: environment variables, auth,
-  and running the Admin/Waiter/FrontDesk/Chef dashboards.
+  and running the Admin/Service/RestroDesk/Chef/HotelDesk dashboards.
 - [API_DOCUMENTATION.md](./API_DOCUMENTATION.md) — the Supabase RPC surface and the
   `services/` layer that wraps it.
 - [TESTING_GUIDE.md](./TESTING_GUIDE.md) — test layout and what's covered so far.

@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
+import { Lock } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -366,11 +367,20 @@ function OrderDetailDialog({
                     <SelectItem value={NO_DISCOUNT}>No discount</SelectItem>
                     {(discountsQuery.data ?? [])
                       .filter((d) => d.is_active)
-                      .map((d) => (
-                        <SelectItem key={d.id} value={d.id}>
-                          {d.name}
-                        </SelectItem>
-                      ))}
+                      .map((d) => {
+                        const locked = d.requires_authorization && !canManage
+                        return (
+                          <SelectItem key={d.id} value={d.id} disabled={locked}>
+                            {locked ? (
+                              <span className="flex items-center gap-1.5">
+                                <Lock className="size-3.5" /> {d.name} — Requires admin authorization
+                              </span>
+                            ) : (
+                              d.name
+                            )}
+                          </SelectItem>
+                        )
+                      })}
                   </SelectContent>
                 </Select>
                 <Button variant="outline" size="sm" onClick={handleApplyDiscount}>
