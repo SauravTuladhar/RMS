@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
+import { Analytics } from '@vercel/analytics/react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { RequireGuest, RequireNoProfileYet, RootRedirect } from '@/routes/guards'
 import { ADMIN_NAV, CHEF_NAV, HOTELDESK_NAV, RESTRODESK_NAV, SERVICE_NAV } from '@/routes/navItems'
@@ -69,6 +70,7 @@ function RouteFallback() {
 function App() {
   return (
     <Suspense fallback={<RouteFallback />}>
+      <Analytics />
       <Routes>
         <Route path="/" element={<RootRedirect />} />
 
