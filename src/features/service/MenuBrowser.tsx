@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Minus, Plus } from 'lucide-react'
+import { Minus, Plus, Utensils } from 'lucide-react'
 import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { EmptyState } from '@/components/common/EmptyState'
 import { formatNPR } from '@/lib/currency'
+import { cn } from '@/lib/utils'
 import { listCategories, listMenuItemsWithOptions, type MenuItemWithOptions } from '@/services/menu'
 import type { CartLine } from '@/features/service/useOrderCart'
 
@@ -218,11 +219,22 @@ export function MenuBrowser({
               {itemsInCategory.map((item) => (
                 <Card
                   key={item.id}
-                  className={mode === 'order' && item.is_available ? 'cursor-pointer transition-colors hover:border-primary' : ''}
+                  className={cn(
+                    'overflow-hidden',
+                    mode === 'order' && item.is_available && 'cursor-pointer transition-colors hover:border-primary',
+                    !item.is_available && 'opacity-70',
+                  )}
                   onClick={() => {
                     if (mode === 'order' && item.is_available && onAddToCart) setConfigItem(item)
                   }}
                 >
+                  {item.image_url ? (
+                    <img src={item.image_url} alt={item.name} className="h-32 w-full object-cover" />
+                  ) : (
+                    <div className="flex h-32 w-full items-center justify-center bg-gradient-to-br from-primary/15 to-muted text-primary">
+                      <Utensils className="size-8" />
+                    </div>
+                  )}
                   <CardHeader>
                     <div className="flex items-center justify-between gap-2">
                       <CardTitle className="text-base">{item.name}</CardTitle>
@@ -230,10 +242,7 @@ export function MenuBrowser({
                     </div>
                   </CardHeader>
                   <CardContent className="flex flex-col gap-1 text-sm">
-                    {item.image_url && (
-                      <img src={item.image_url} alt={item.name} className="h-24 w-full rounded-md object-cover" />
-                    )}
-                    <p className="font-medium">{formatNPR(item.base_price)}</p>
+                    <p className="font-medium text-primary">{formatNPR(item.base_price)}</p>
                     {item.description && <p className="text-muted-foreground line-clamp-2">{item.description}</p>}
                     {item.is_vegetarian && <Badge variant="success">Veg</Badge>}
                   </CardContent>

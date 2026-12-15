@@ -278,43 +278,44 @@ function OrderDetailDialog({
               <StatusBadge status={order.order_status} />
             </div>
 
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col divide-y divide-dashed">
               {detailQuery.data.items.map((item) => (
-                <div key={item.id} className="flex items-center justify-between text-sm">
+                <div key={item.id} className="flex items-center justify-between gap-3 py-1.5 text-sm">
                   <span>
                     {item.quantity}× {item.item_name}
                     {item.variant_name ? ` (${item.variant_name})` : ''}
                   </span>
                   <div className="flex items-center gap-2">
                     <StatusBadge status={item.status} />
-                    <span>{formatNPR((item.unit_price + item.addons.reduce((s, a) => s + a.price, 0)) * item.quantity)}</span>
+                    <span className="tabular-nums">
+                      {formatNPR((item.unit_price + item.addons.reduce((s, a) => s + a.price, 0)) * item.quantity)}
+                    </span>
                   </div>
                 </div>
               ))}
             </div>
 
-            <Separator />
-
-            <div className="flex flex-col gap-1 text-sm">
+            <div className="flex flex-col gap-1 rounded-lg bg-muted/40 p-3 text-sm">
               <div className="flex justify-between">
-                <span>Subtotal</span>
-                <span>{formatNPR(detailQuery.data.subtotal)}</span>
+                <span className="text-muted-foreground">Subtotal</span>
+                <span className="tabular-nums">{formatNPR(detailQuery.data.subtotal)}</span>
               </div>
               <div className="flex justify-between">
-                <span>Discount</span>
-                <span>-{formatNPR(detailQuery.data.discount_amount)}</span>
+                <span className="text-muted-foreground">Discount</span>
+                <span className="tabular-nums">-{formatNPR(detailQuery.data.discount_amount)}</span>
               </div>
               <div className="flex justify-between">
-                <span>Service charge</span>
-                <span>{formatNPR(detailQuery.data.service_charge)}</span>
+                <span className="text-muted-foreground">Service charge</span>
+                <span className="tabular-nums">{formatNPR(detailQuery.data.service_charge)}</span>
               </div>
               <div className="flex justify-between">
-                <span>Tax</span>
-                <span>{formatNPR(detailQuery.data.tax_amount)}</span>
+                <span className="text-muted-foreground">Tax</span>
+                <span className="tabular-nums">{formatNPR(detailQuery.data.tax_amount)}</span>
               </div>
-              <div className="flex justify-between font-medium">
+              <Separator className="my-1" />
+              <div className="flex justify-between text-base font-semibold">
                 <span>Total</span>
-                <span>{formatNPR(detailQuery.data.total_amount)}</span>
+                <span className="tabular-nums text-primary">{formatNPR(detailQuery.data.total_amount)}</span>
               </div>
             </div>
 
