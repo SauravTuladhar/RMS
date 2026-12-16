@@ -29,6 +29,7 @@ export async function submitCustomerOrderRequest(input: {
   qrToken: string
   customerName: string | null
   customerCount: number | null
+  customerPhone: string | null
   items: OrderItemInput[]
 }): Promise<{ request_id: string; request_token: string }> {
   const { data, error } = await supabase.rpc('submit_customer_order_request', {
@@ -37,6 +38,7 @@ export async function submitCustomerOrderRequest(input: {
     p_customer_name: input.customerName,
     p_customer_count: input.customerCount,
     p_items: input.items,
+    p_customer_phone: input.customerPhone,
   })
   if (error) throw error
   return data as unknown as { request_id: string; request_token: string }

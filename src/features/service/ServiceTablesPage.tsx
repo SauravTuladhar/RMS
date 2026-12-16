@@ -1,7 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { format } from 'date-fns'
 import { Lock, Plus, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -22,6 +24,7 @@ import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
 import { supabase } from '@/integrations/supabase/client'
 import { listDiscounts } from '@/services/billing'
+import { getCustomerByPhone, linkOrderCustomer } from '@/services/customers'
 import {
   approveCustomerOrderRequest,
   listPendingCustomerRequests,
@@ -60,12 +63,26 @@ function NewOrderDialog({
   const [cartOpen, setCartOpen] = useState(false)
   const [customerName, setCustomerName] = useState('')
   const [customerCount, setCustomerCount] = useState(String(table.capacity))
+  const [customerPhone, setCustomerPhone] = useState('')
+  const [debouncedPhone, setDebouncedPhone] = useState('')
   const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedPhone(customerPhone.trim()), 400)
+    return () => clearTimeout(timer)
+  }, [customerPhone])
+
+  const existingCustomerQuery = useQuery({
+    queryKey: ['customerByPhone', restaurantId, debouncedPhone],
+    queryFn: () => getCustomerByPhone(restaurantId, debouncedPhone),
+    enabled: debouncedPhone.length >= 7,
+  })
+  const existingCustomer = existingCustomerQuery.data
 
   async function handleSubmit() {
     setSubmitting(true)
     try {
-      await createOrder({
+      const orderId = await createOrder({
         tableId: table.id,
         customerName: customerName.trim() || null,
         customerCount: Number(customerCount) || null,
@@ -73,6 +90,13 @@ function NewOrderDialog({
         items: cart.toOrderItemInputs(),
       })
       toast.success('Order sent to the kitchen')
+      const phone = customerPhone.trim()
+      if (phone && orderId) {
+        linkOrderCustomer(orderId, phone, customerName.trim() || null).catch((error) => {
+          logClientError('ServiceTablesPage.linkOrderCustomer', error)
+          toast.error('Order sent, but could not link the customer record')
+        })
+      }
       cart.clear()
       setCartOpen(false)
       onOpenChange(false)
@@ -112,6 +136,21 @@ function NewOrderDialog({
                 value={customerCount}
                 onChange={(e) => setCustomerCount(e.target.value)}
               />
+            </div>
+            <div className="col-span-2 flex flex-col gap-1.5">
+              <Label htmlFor="customer_phone">Phone number (optional)</Label>
+              <Input
+                id="customer_phone"
+                type="tel"
+                value={customerPhone}
+                onChange={(e) => setCustomerPhone(e.target.value)}
+              />
+              {existingCustomer && (
+                <Badge variant="success" className="w-fit">
+                  Returning · visit #{existingCustomer.visit_count + 1} · last on{' '}
+                  {format(new Date(existingCustomer.last_visit_at), 'MMM d')}
+                </Badge>
+              )}
             </div>
           </div>
           <MenuBrowser restaurantId={restaurantId} mode="order" onAddToCart={cart.addLine} />

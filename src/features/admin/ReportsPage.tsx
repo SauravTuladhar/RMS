@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { format } from 'date-fns'
 import {
   BedDouble,
   CheckCircle2,
@@ -7,9 +8,12 @@ import {
   Moon,
   Percent,
   Receipt,
+  Repeat,
   ShoppingBag,
   Timer,
   TrendingUp,
+  UserPlus,
+  Users,
   Wallet,
   XCircle,
 } from 'lucide-react'
@@ -29,7 +33,15 @@ import { CHART_COLORS } from '@/lib/chartColors'
 import { downloadCsv } from '@/lib/csv'
 import { formatNPR } from '@/lib/currency'
 import { downloadXlsx } from '@/lib/excel'
-import { getHotelReport, getOrdersReport, getPaymentReport, getProductReport, getSalesReport, getStaffReport } from '@/services/reports'
+import {
+  getCustomerReport,
+  getHotelReport,
+  getOrdersReport,
+  getPaymentReport,
+  getProductReport,
+  getSalesReport,
+  getStaffReport,
+} from '@/services/reports'
 
 function SalesTab({ range }: { range: { from: Date; to: Date } }) {
   const restaurantId = useRestaurantId()
@@ -413,6 +425,86 @@ function HotelTab({ range }: { range: { from: Date; to: Date } }) {
   )
 }
 
+function CustomersTab({ range }: { range: { from: Date; to: Date } }) {
+  const restaurantId = useRestaurantId()
+  const query = useQuery({
+    queryKey: ['customerReport', restaurantId, range.from.toISOString(), range.to.toISOString()],
+    queryFn: () => getCustomerReport(restaurantId, range),
+  })
+
+  if (query.isLoading) return <Skeleton className="h-64" />
+  if (!query.data) return <EmptyState title="Couldn't load customer report" />
+  const r = query.data
+
+  if (r.totalCustomers === 0) return <EmptyState title="No customers recorded yet" />
+
+  const exportHeaders = ['Name', 'Phone', 'Visits', 'Total spent', 'Last visit']
+  const exportRows = r.topCustomers.map((c) => [
+    c.name ?? '',
+    c.phone,
+    c.visit_count,
+    c.total_spent,
+    c.last_visit_at,
+  ])
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" size="sm" onClick={() => downloadCsv('customer-report.csv', exportHeaders, exportRows)}>
+          <Download /> Export CSV
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => downloadXlsx('customer-report.xlsx', exportHeaders, exportRows)}>
+          <Download /> Export .xlsx
+        </Button>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatCard icon={Users} label="Total customers" value={String(r.totalCustomers)} />
+        <StatCard icon={Repeat} label="Repeat customers" value={String(r.repeatCustomers)} />
+        <StatCard icon={TrendingUp} label="Repeat rate" value={`${(r.repeatRate * 100).toFixed(1)}%`} />
+        <StatCard icon={UserPlus} label="New in range" value={String(r.newCustomersInRange)} />
+      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Top customers by spend</CardTitle>
+        </CardHeader>
+        <CardContent className="h-64">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={r.topCustomers}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="phone" fontSize={12} />
+              <YAxis fontSize={12} />
+              <Tooltip formatter={(v) => formatNPR(Number(v))} />
+              <Bar dataKey="total_spent" fill={CHART_COLORS[0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </CardContent>
+      </Card>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Phone</TableHead>
+            <TableHead>Visits</TableHead>
+            <TableHead>Total spent</TableHead>
+            <TableHead>Last visit</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {r.topCustomers.map((c) => (
+            <TableRow key={c.id}>
+              <TableCell>{c.name ?? '—'}</TableCell>
+              <TableCell>{c.phone}</TableCell>
+              <TableCell>{c.visit_count}</TableCell>
+              <TableCell>{formatNPR(c.total_spent)}</TableCell>
+              <TableCell>{format(new Date(c.last_visit_at), 'MMM d, yyyy')}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
+
 export function AdminReportsPage() {
   const dateFilter = useDateRangeFilter('thisMonth')
 
@@ -428,6 +520,7 @@ export function AdminReportsPage() {
           <TabsTrigger value="staff">Staff</TabsTrigger>
           <TabsTrigger value="payments">Payments</TabsTrigger>
           <TabsTrigger value="hotel">Hotel</TabsTrigger>
+          <TabsTrigger value="customers">Customers</TabsTrigger>
         </TabsList>
         <TabsContent value="sales">
           <SalesTab range={dateFilter.range} />
@@ -446,6 +539,9 @@ export function AdminReportsPage() {
         </TabsContent>
         <TabsContent value="hotel">
           <HotelTab range={dateFilter.range} />
+        </TabsContent>
+        <TabsContent value="customers">
+          <CustomersTab range={dateFilter.range} />
         </TabsContent>
       </Tabs>
     </div>

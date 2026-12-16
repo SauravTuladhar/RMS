@@ -175,6 +175,7 @@ type CustomerOrderRequestRow = {
   reviewed_by: string | null
   reviewed_at: string | null
   request_token: string
+  customer_phone: string | null
   created_at: string
 }
 type CustomerOrderRequestInsert = {
@@ -190,7 +191,35 @@ type CustomerOrderRequestInsert = {
   reviewed_by?: string | null
   reviewed_at?: string | null
   request_token?: string
+  customer_phone?: string | null
   created_at?: string
+}
+
+type CustomerRow = {
+  id: string
+  restaurant_id: string
+  phone: string
+  name: string | null
+  email: string | null
+  visit_count: number
+  total_spent: number
+  first_seen_at: string
+  last_visit_at: string
+  created_at: string
+  updated_at: string
+}
+type CustomerInsert = {
+  id?: string
+  restaurant_id: string
+  phone: string
+  name?: string | null
+  email?: string | null
+  visit_count?: number
+  total_spent?: number
+  first_seen_at?: string
+  last_visit_at?: string
+  created_at?: string
+  updated_at?: string
 }
 
 type MenuCategoryRow = {
@@ -315,6 +344,7 @@ type OrderRow = {
   write_off_reason: string | null
   write_off_at: string | null
   write_off_by: string | null
+  customer_id: string | null
   created_at: string
   updated_at: string
 }
@@ -346,6 +376,7 @@ type OrderInsert = {
   write_off_reason?: string | null
   write_off_at?: string | null
   write_off_by?: string | null
+  customer_id?: string | null
   created_at?: string
   updated_at?: string
 }
@@ -672,6 +703,7 @@ type RoomBookingRow = {
   confirmed_by: string | null
   cancelled_at: string | null
   cancellation_reason: string | null
+  customer_id: string | null
   created_at: string
   updated_at: string
 }
@@ -699,6 +731,7 @@ type RoomBookingInsert = {
   confirmed_by?: string | null
   cancelled_at?: string | null
   cancellation_reason?: string | null
+  customer_id?: string | null
   created_at?: string
   updated_at?: string
 }
@@ -970,6 +1003,7 @@ export type Database = {
       rooms: Table<RoomRow, RoomInsert>
       room_bookings: Table<RoomBookingRow, RoomBookingInsert>
       room_booking_payments: Table<RoomBookingPaymentRow, RoomBookingPaymentInsert>
+      customers: Table<CustomerRow, CustomerInsert>
     }
     Views: Record<string, never>
     Functions: {
@@ -1072,8 +1106,13 @@ export type Database = {
           p_customer_name: string | null
           p_customer_count: number | null
           p_items: Json
+          p_customer_phone?: string | null
         }
         Returns: Json
+      }
+      link_order_to_customer: {
+        Args: { p_order_id: string; p_customer_phone: string; p_customer_name?: string | null }
+        Returns: string
       }
       get_customer_order_request_status: {
         Args: { p_request_id: string; p_request_token: string }

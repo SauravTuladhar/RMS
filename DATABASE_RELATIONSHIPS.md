@@ -20,14 +20,15 @@ restaurants
   │         ├─ menu_item_addons
   │         └─ recipes ──► inventory_ingredients ◄── purchases ◄── suppliers
   └─ discounts
-  └─ orders
+  └─ orders                     ── customer_id → customers (nullable, added 0033)
   └─ notifications       (related_booking_id → room_bookings, added 0022)
   └─ expenses
   └─ audit_logs
   └─ client_error_logs   (restaurant_id nullable — unresolvable for some anon/QR errors)
   └─ rooms                      (hotel module, added 0022)
-  │    └─ room_bookings
+  │    └─ room_bookings         ── customer_id → customers (nullable, added 0033)
   │         └─ room_booking_payments
+  └─ customers                  (loyalty module, added 0033 — see below)
 ```
 
 `rpc_rate_limits` (added `0016`) isn't shown above since it has no `restaurant_id` at
@@ -42,6 +43,10 @@ restaurant_tables (AVAILABLE or RESERVED — seating an arriving guest at a
         │  create_order_with_items()
         ▼
      orders (OPEN) ──1:1──► order_batches #1 ──1:N──► order_items (NEW × n)
+        │         │                                         │
+        │         │  link_order_to_customer()                │
+        │         ▼  (optional, if a phone was captured)      │
+        │    customers (created/incremented — see "Customer loyalty" below)
         │                                                   │
         │  add_order_batch()                                │ update_order_item_status()
         ▼                                                    ▼
@@ -59,6 +64,9 @@ restaurant_tables (AVAILABLE or RESERVED — seating an arriving guest at a
         │  record_payment() × N (partial/split)
         ▼
      payments (1:N per invoice) ──► invoices.payment_status → PAID
+        │             │  (on every payment, since 0034)
+        │             ▼
+        │        customers.total_spent += amount (if orders.customer_id is set)
         │  (on full payment)
         ▼
      orders (COMPLETED) + deduct_inventory_for_order() (idempotent)
@@ -91,6 +99,11 @@ RPCs a staff-entered order would use:
                                                             follows the normal lifecycle above
 ```
 
+If the request carried a `customer_phone` (added `0034`, optional on the QR order
+form), `approve_customer_order_request()` links the resulting order to `customers`
+the same way `link_order_to_customer()` does for a staff-entered order — but only on
+approval, not on submission, since a rejected request should never count as a visit.
+
 The approving staff member's own `auth.uid()` is attributed to the resulting order
 (the nested RPC calls don't change that), and all pricing/availability validation
 happens exactly once, inside `create_order_with_items`/`add_order_batch`'s existing
@@ -110,6 +123,7 @@ status machine, with payments attachable at any point before it's fully paid:
         │  create_room_booking()  [anon, rate-limited]
         ▼
   room_bookings (PENDING, source=WEBSITE) ── notifications → HOTELDESK/ADMIN
+        │  (also links/creates a customers row by guest_phone, since 0034)
         │
         │  staff reviews on the Bookings page
         ├─ cancel_room_booking(reason)  ──────────────────────► room_bookings (CANCELLED)
@@ -123,6 +137,7 @@ status machine, with payments attachable at any point before it's fully paid:
 
   record_room_booking_payment() × N (partial/split, idempotent) ──► room_bookings.payment_status
                                                                       UNPAID → PARTIALLY_PAID → PAID
+                                                                      (+ customers.total_spent, since 0034)
 ```
 
 `record_room_booking_payment()` can be called at any status up to `CHECKED_OUT`
@@ -139,9 +154,11 @@ Key relationships enforced by foreign keys + constraints, not just application l
   history can't be deleted).
 - `room_booking_payments.booking_id → room_bookings.id` (`on delete cascade`).
 - `notifications.related_booking_id → room_bookings.id` (`on delete set null`).
+- `room_bookings.customer_id → customers.id` (`on delete set null`, added `0033`).
 
 - `orders.table_id → restaurant_tables.id`, but only for `DINE_IN` orders
   (`check (order_type = 'DINE_IN' or table_id is null)`).
+- `orders.customer_id → customers.id` (`on delete set null`, added `0033`).
 - `order_items.order_batch_id → order_batches.id → order_items.order_id`'s own
   `order_id` — an item is always traceable to exactly one batch and one order; both
   also carry the order's `restaurant_id` directly (denormalized, trigger-filled).
@@ -150,6 +167,29 @@ Key relationships enforced by foreign keys + constraints, not just application l
 - `payments.invoice_id → invoices.id`, many payments per invoice (partial/split).
 - `payment_refunds.payment_id → payments.id` — a refund always traces back to the
   specific payment it reverses, not just "the invoice."
+
+## Customer loyalty: one profile across both lines of business
+
+`customers` (added `0033_customers.sql`) is the one entity in this schema that both
+`orders` and `room_bookings` point at, deliberately — a guest who both dines and
+stays is meant to resolve to the **same** row, keyed by `(restaurant_id, phone)`:
+
+```
+orders ──customer_id──┐
+                       ▼
+                  customers (visit_count, total_spent, first_seen_at, last_visit_at)
+                       ▲
+room_bookings ─customer_id─┘
+```
+
+Both FKs are nullable `on delete set null` — a phone is optional everywhere it's
+captured (the dine-in order dialog, the QR order form, a room booking), so most of
+this schema's existing data has no `customers` row to point at, and that's fine.
+See [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md#customer-loyalty--repeat-visits-0033_customerssql-0034_customer_visit_linkingsql)
+for the full write path (`upsert_customer_visit`/`add_customer_spend`, and which of
+the lifecycles above call them) and
+[RLS_POLICIES.md](./RLS_POLICIES.md#customer-loyalty-customers) for who can read/write
+the table directly versus through those `SECURITY DEFINER` functions.
 
 ## Menu pricing vs. historical invoices
 

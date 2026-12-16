@@ -100,6 +100,7 @@ export function CustomerOrderPage() {
   const [cartOpen, setCartOpen] = useState(false)
   const [customerName, setCustomerName] = useState('')
   const [customerCount, setCustomerCount] = useState('')
+  const [customerPhone, setCustomerPhone] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [submittedRequest, setSubmittedRequest] = useState<{ requestId: string; requestToken: string } | null>(null)
 
@@ -121,6 +122,7 @@ export function CustomerOrderPage() {
         qrToken: qrToken!,
         customerName: customerName.trim() || null,
         customerCount: Number(customerCount) || null,
+        customerPhone: customerPhone.trim() || null,
         items: cart.toOrderItemInputs(),
       })
       setSubmittedRequest({ requestId: result.request_id, requestToken: result.request_token })
@@ -193,6 +195,15 @@ export function CustomerOrderPage() {
             min={1}
             value={customerCount}
             onChange={(e) => setCustomerCount(e.target.value)}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <Label htmlFor="customer_phone">Phone number (optional)</Label>
+          <Input
+            id="customer_phone"
+            type="tel"
+            value={customerPhone}
+            onChange={(e) => setCustomerPhone(e.target.value)}
           />
         </div>
       </div>

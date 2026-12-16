@@ -12,9 +12,14 @@ to `anon`), `0021`/`0022` (the hotel module — see
 [the hotel section](#hotel-module-rooms--room_bookings) and
 [the hotel anonymous access section](#anonymous-access-hotel-booking-site) below),
 `0023` (renames `WAITER`→`SERVICE` and `FRONTDESK`→`RESTRODESK` everywhere below,
-and rewrites `discounts_select`/`discounts_write`), and `0025` (merges `OWNER` into
-`ADMIN` — see the note at the end of this document). This document explains the
-*why* behind each policy group — see
+and rewrites `discounts_select`/`discounts_write`), `0025` (merges `OWNER` into
+`ADMIN` — see the note at the end of this document), `0028` (restricts
+`apply_order_discount` to RESTRODESK/ADMIN, `requires_authorization` to ADMIN —
+an RPC-level check, not a `discounts_select`/`discounts_write` policy change), `0032`
+(`get_public_menu`, a second anon-read path onto menu data alongside the direct
+`anon` SELECT policies from `0013`), and `0033`/`0034` (the `customers` table and
+its RLS — see [the customer loyalty section](#customer-loyalty-customers) below).
+This document explains the *why* behind each policy group — see
 [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md#what-changed-after-0013) for what each of
 those later migrations actually changed. **Role names below are the current,
 post-`0023`/`0025` ones** (`SERVICE`, `RESTRODESK`, `ADMIN`, `HOTELDESK`) unless a
@@ -72,7 +77,8 @@ change — price, quantity, name, and which order/batch it belongs to cannot.
 | `menu_categories` / `menu_items` / `menu_item_variants` / `menu_item_addons` | any active staff; **also `anon`**, restricted to `is_active`/`is_available`/not-archived rows (added `0013`, for the QR self-order menu — see below) | ADMIN only — service staff/chefs/restrodesk can never touch prices, confirming spec section 18 |
 | `orders` / `order_batches` / `order_items` | any active staff (restaurant-wide, for kitchen/floor coverage) | ADMIN direct; SERVICE/RESTRODESK/CHEF via RPCs only (see above). `force_close_order` (manager write-off) stays ADMIN-only |
 | `order_item_status_history` / `order_status_history` | any active staff | nobody — populated only by the `AFTER UPDATE` triggers |
-| `discounts` | SERVICE/RESTRODESK/ADMIN (apply only) | RESTRODESK/ADMIN only (define/edit — SERVICE can apply but never author, current as of `0023`'s `discounts_select`/`discounts_write`) |
+| `discounts` | SERVICE/RESTRODESK/ADMIN (table-level SELECT, unchanged since `0023`) | RESTRODESK/ADMIN only at the table level (define/edit, `discounts_write`). *Applying* a discount to an order is a separate RPC-level check inside `apply_order_discount`, tightened by `0028` to RESTRODESK/ADMIN only (SERVICE can still see the discount list via SELECT, but can no longer apply one); a discount flagged `requires_authorization` additionally requires ADMIN |
+| `customers` | SERVICE/RESTRODESK/ADMIN/HOTELDESK (`customers_select`, added `0033`) | RESTRODESK/ADMIN/HOTELDESK (`customers_write`, for manual name/email correction on the admin Customers page) — SERVICE gets read-only. The three functions that actually create/update rows (`upsert_customer_visit`, `add_customer_spend`, and the row-creating path inside `link_order_to_customer`/`create_room_booking`/`approve_customer_order_request`) are all `SECURITY DEFINER`, so they bypass `customers_write` the same way the order RPCs bypass the `orders` table policy — see [the customer loyalty section](#customer-loyalty-customers) below |
 | `invoices` / `invoice_items` / `payments` / `payment_refunds` | **ADMIN/RESTRODESK** (RESTRODESK added `0015` for cashier/billing duties) | ADMIN/RESTRODESK only, mostly via `generate_invoice`/`record_payment`/`process_refund`. CHEF and SERVICE have **no access at all**, per spec section 18 |
 | `notifications` | recipient (`recipient_id = self`) or broadcast to the caller's role | recipients may mark their own notification read; creation is RPC/trigger-only |
 | `customer_order_requests` | SERVICE/RESTRODESK/ADMIN (restaurant-wide) | **nobody, at the table level** — not even ADMIN; every write is via `submit_customer_order_request()` (anon), `approve_customer_order_request()`/`reject_customer_order_request()` (staff) |
@@ -109,7 +115,10 @@ auditable as possible:
   further scoped to "only the restaurant behind this QR code" — menu content (names,
   prices) isn't sensitive, so a public menu-read endpoint for any restaurant is an
   acceptable simplification. These policies are additive to, and don't replace, the
-  staff-only ones above (permissive RLS policies OR together).
+  staff-only ones above (permissive RLS policies OR together). `0032` added a
+  second, RPC-mediated path onto the same data (`get_public_menu()`, used by the
+  public `/menu` page) rather than a new table policy — both coexist; which one a
+  given page uses is just which was simpler to wire up for that surface.
 - **Writes**: zero direct `anon` RLS grants on any table, anywhere — not even on
   `customer_order_requests`, the table the customer's own submission ends up in.
   Every anonymous interaction goes through a `SECURITY DEFINER` RPC that does its own
@@ -170,6 +179,36 @@ every anonymous interaction goes through a rate-limited `SECURITY DEFINER` RPC:
 - All four are rate-limited via the same `enforce_rate_limit()` added in `0016`,
   keyed by room id / restaurant / booking reference as appropriate — see
   [API_DOCUMENTATION.md](./API_DOCUMENTATION.md) for the exact limits.
+
+## Customer loyalty (`customers`)
+
+`0033_customers.sql` adds `customers` and two policies, following the exact
+split/combined pattern used elsewhere in this file:
+
+- `customers_select` — any active staff (SERVICE/RESTRODESK/ADMIN/HOTELDESK) of the
+  restaurant, since visit history is useful read context on both the restaurant and
+  hotel sides.
+- `customers_write` — RESTRODESK/ADMIN/HOTELDESK only (SERVICE is read-only, same
+  split as `discounts`), for the one direct write path a human takes: correcting a
+  customer's name/email from the admin Customers page.
+
+Every other write to `customers` — creating a row, incrementing `visit_count`,
+bumping `total_spent` — goes through `SECURITY DEFINER` functions
+(`upsert_customer_visit`, `add_customer_spend`) that bypass `customers_write`
+entirely, the same "RPC does its own thing, RLS isn't the only gate" pattern used
+for `orders`/`order_items` above. Two of those functions
+(`upsert_customer_visit`, `add_customer_spend`) have **no grant to any role at
+all** — they're only reachable from inside `link_order_to_customer`,
+`approve_customer_order_request`, `create_room_booking`, `record_payment`, and
+`record_room_booking_payment`, never directly via `supabase.rpc()`.
+`link_order_to_customer` itself is the one new client-facing grant
+(`authenticated`, SERVICE/RESTRODESK/ADMIN — HOTELDESK has no reason to link a
+restaurant order to a customer) and does its own `is_active_staff` check before
+calling either internal helper. See
+[DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md#customer-loyalty--repeat-visits-0033_customerssql-0034_customer_visit_linkingsql)
+for the full design and
+[API_DOCUMENTATION.md](./API_DOCUMENTATION.md#customer-loyalty-rpcs-0033_customerssql-0034_customer_visit_linkingsql)
+for signatures.
 
 ## Cross-restaurant isolation
 

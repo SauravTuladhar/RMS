@@ -1,6 +1,6 @@
 # Database Schema
 
-Source of truth: `supabase/migrations/0001` through `0027`. This document is a
+Source of truth: `supabase/migrations/0001` through `0034`. This document is a
 table-by-table reference generated from those migrations; if the two ever disagree,
 the SQL wins.
 
@@ -62,6 +62,38 @@ the SQL wins.
   **`0027_fix_held_order_table_id_collision.sql`** — bug fixes, no schema shape
   change.
 
+### What changed after `0027`
+
+- **`0028_discount_authorization_and_role_restriction.sql`** — `apply_order_discount`
+  is narrowed to RESTRODESK/ADMIN (SERVICE loses the ability to apply a discount at
+  all), and any discount with `requires_authorization = true` now additionally
+  requires ADMIN specifically. Clearing a discount (`p_discount_id = null`) is exempt
+  from the new check. No schema shape change — `discounts.requires_authorization`
+  already existed; this migration just starts enforcing it.
+- **`0029_hold_expiry_infra.sql`** / **`0030_schedule_hold_expiry_notifications.sql`**
+  — the first scheduled-job infrastructure in this schema. `0029` adds
+  `notification_type.HOLD_EXPIRED` and `orders.held_expiry_notified` (reset to
+  `false` whenever an order is (re-)held, by a body-only update to
+  `hold_order_and_release_table`). `0030` enables `pg_cron` and adds
+  `notify_expired_holds()`, scheduled every 5 minutes
+  (`cron.schedule('notify-expired-holds', '*/5 * * * *', ...)`), which broadcasts one
+  `HOLD_EXPIRED` notification per newly-expired hold to `ADMIN`/`RESTRODESK` and
+  flips `held_expiry_notified` so it never re-notifies the same expiry.
+- **`0031_room_images_and_restaurant_hours.sql`** — public website pass 1:
+  `rooms.image_url` and `restaurants.hours_text` (both nullable text, mirroring
+  `menu_items.image_url`), a public-read/staff-write `room-images` storage bucket
+  (same pattern as `menu-images`/`restaurant-logos`), and a body-only
+  `get_public_hotel_info()` update to return the new fields.
+- **`0032_public_menu_rpc.sql`** — `get_public_menu(p_restaurant_id)`, a new
+  `anon`/`authenticated`, rate-limited `SECURITY DEFINER` RPC backing the public
+  `/menu` page, mirroring `get_public_hotel_info()`'s anon-read pattern for
+  `menu_categories`/`menu_items` (which otherwise have no `anon` SELECT policy
+  outside the QR-ordering one scoped to `0013`).
+- **`0033_customers.sql`** / **`0034_customer_visit_linking.sql`** — adds a
+  `customers` entity and wires it into every existing order/booking flow; see the
+  dedicated [Customer loyalty / repeat visits](#customer-loyalty--repeat-visits-0033_customerssql-0034_customer_visit_linkingsql)
+  section below.
+
 ### Current authoritative definition of each repeatedly-redefined RPC
 
 Several RPCs have been through more than one `create or replace function` across the
@@ -71,12 +103,23 @@ right now" from git history each time, here's where each one currently stands:
 | Function | Current definition lives in |
 | --- | --- |
 | `create_order_with_items` | `0014` (adds RESERVED-table seating) |
-| `add_order_batch`, `update_order_item_status`, `request_bill`, `close_table`, `apply_order_discount`, `hold_order_and_release_table`, `resume_held_order`, `merge_tables`, `transfer_order_table` | `0014` |
+| `add_order_batch`, `update_order_item_status`, `request_bill`, `close_table`, `resume_held_order`, `merge_tables`, `transfer_order_table` | `0014` |
+| `apply_order_discount` | `0028` (restricts to RESTRODESK/ADMIN, enforces `requires_authorization`) |
+| `hold_order_and_release_table` | `0029` (resets `held_expiry_notified` on (re-)hold) |
 | `recompute_order_status` | `0010` |
-| `generate_invoice`, `record_payment`, `process_refund` | `0015` (adds FRONTDESK) |
+| `generate_invoice`, `process_refund` | `0015` (adds FRONTDESK) |
+| `record_payment` | `0034` (credits the order's linked customer via `add_customer_spend`; FRONTDESK/RESTRODESK access from `0015` unchanged) |
 | `record_purchase` | `0015` (adds FRONTDESK) |
-| `resolve_table_by_qr`, `submit_customer_order_request`, `get_customer_order_request_status` | `0016` (adds rate limiting) |
-| `approve_customer_order_request`, `reject_customer_order_request` | `0014` |
+| `resolve_table_by_qr`, `get_customer_order_request_status` | `0016` (adds rate limiting) |
+| `submit_customer_order_request` | `0034` (adds optional `p_customer_phone`; the only RPC in this schema whose signature changed via drop + recreate rather than body-only `create or replace` — see the Customer loyalty section below) |
+| `approve_customer_order_request` | `0034` (links the resulting order to a customer by phone, if one was captured) |
+| `reject_customer_order_request` | `0014` |
+| `create_room_booking` | `0034` (links the new booking to a customer by phone) |
+| `record_room_booking_payment` | `0034` (credits the booking's linked customer via `add_customer_spend`) |
+| `get_public_hotel_info` | `0031` (adds `image_url`/`hours_text`) |
+| `get_public_menu` | `0032` — new |
+| `notify_expired_holds` | `0030` — new, run by `pg_cron` every 5 minutes, never called by the client |
+| `upsert_customer_visit`, `add_customer_spend`, `link_order_to_customer` | `0033` — new; the first two are internal helpers with no client grant (same style as `write_audit_log`/`recompute_order_totals`) |
 | `is_active_staff`, `current_restaurant_id`, `current_role`, `set_updated_at`, `write_audit_log`, `insert_priced_order_items`, `recompute_order_totals` | `0008`/`0009`/`0004`/`0005` — defined once, never redefined |
 
 All tables use `uuid` primary keys (`gen_random_uuid()`), `NUMERIC` for every monetary
@@ -85,7 +128,7 @@ column, and `created_at`/`updated_at timestamptz` columns kept current by the sh
 (see [DATABASE_RELATIONSHIPS.md](./DATABASE_RELATIONSHIPS.md) and
 [RLS_POLICIES.md](./RLS_POLICIES.md)).
 
-## Enums (`0001_extensions_and_helpers.sql`, `0006`, `0007`, `0010`, `0011`, `0013`, `0021`, `0022`)
+## Enums (`0001_extensions_and_helpers.sql`, `0006`, `0007`, `0010`, `0011`, `0013`, `0021`, `0022`, `0029`)
 
 | Enum | Values |
 |---|---|
@@ -99,7 +142,7 @@ column, and `created_at`/`updated_at timestamptz` columns kept current by the sh
 | `discount_type` | `PERCENTAGE`, `FIXED_AMOUNT` |
 | `inventory_transaction_type` | `PURCHASE`, `CONSUMPTION`, `ADJUSTMENT`, `WASTE` |
 | `expense_category` | `RENT`, `ELECTRICITY`, `WATER`, `SALARY`, `RAW_MATERIALS`, `MAINTENANCE`, `MARKETING`, `OTHER` |
-| `notification_type` | `NEW_ORDER`, `ORDER_READY`, `BILL_REQUESTED`, `LOW_STOCK`, `PAYMENT_RECORDED`, `GENERAL`, `CUSTOMER_ORDER_REQUEST` (added `0013`), `NEW_BOOKING` (added `0021`) |
+| `notification_type` | `NEW_ORDER`, `ORDER_READY`, `ORDER_SERVED`, `BILL_REQUESTED`, `LOW_STOCK`, `PAYMENT_RECORDED`, `GENERAL`, `CUSTOMER_ORDER_REQUEST` (added `0013`), `NEW_BOOKING` (added `0021`), `HOLD_EXPIRED` (added `0029`, used starting `0030`) |
 | `customer_order_request_status` | `PENDING`, `APPROVED`, `REJECTED` (added `0013`) |
 | `room_type` | `ROOM_WITH_KITCHEN`, `ROOM_ONLY` (added `0022`) |
 | `booking_status` | `PENDING`, `CONFIRMED`, `CHECKED_IN`, `CHECKED_OUT`, `CANCELLED` (added `0022`) |
@@ -159,6 +202,9 @@ route namespace (with `/waiter/*` and `/frontdesk/*` kept as redirects) — see
   allocated under a row lock on `restaurant_settings.next_order_sequence` (see
   `create_order_with_items` in [RLS_POLICIES.md](./RLS_POLICIES.md)'s companion, the RPC
   file). `create_idempotency_key` lets a client safely retry a submission.
+  `customer_id` (nullable FK → `customers`, `on delete set null`, added `0033`) links
+  the order to a returning-customer profile when a phone number was captured — see
+  [Customer loyalty / repeat visits](#customer-loyalty--repeat-visits-0033_customerssql-0034_customer_visit_linkingsql).
 - **order_batches** — one row per "kitchen ticket". The first batch is created with the
   order; adding more items later (spec's "order batching" feature) creates a new batch
   instead of resending earlier items.
@@ -250,7 +296,10 @@ self-ordering (anon access only through rate-limited `SECURITY DEFINER` RPCs,
   (the existing `payment_status` enum, reused as-is) are tracked independently.
   `source` (`WEBSITE`/`WALK_IN`/`PHONE`) records how the booking originated — every
   booking through the public site is `WEBSITE`. `confirmed_by` → `profiles`,
-  `cancelled_at`/`cancellation_reason` set on cancellation.
+  `cancelled_at`/`cancellation_reason` set on cancellation. `customer_id` (nullable
+  FK → `customers`, `on delete set null`, added `0033`) links the booking to the same
+  returning-customer profile a restaurant order for the same phone number would use —
+  see [Customer loyalty / repeat visits](#customer-loyalty--repeat-visits-0033_customerssql-0034_customer_visit_linkingsql).
 - **room_booking_payments** — one row per payment against a booking, mirroring
   `payments`/`invoices`: `amount` (>0), `method` (the existing `payment_method`
   enum), `create_idempotency_key` (unique per `(booking_id, key)`, so a retried
@@ -274,6 +323,63 @@ RLS policy ever grants `anon` direct access to `rooms`/`room_bookings`/
 `room_booking_payments` — these four `SECURITY DEFINER` functions are the only door
 in. See [RLS_POLICIES.md](./RLS_POLICIES.md) for the full anonymous-access model and
 [API_DOCUMENTATION.md](./API_DOCUMENTATION.md) for signatures.
+
+## Customer loyalty / repeat visits (`0033_customers.sql`, `0034_customer_visit_linking.sql`)
+
+Before `0033` there was no customer-identity concept anywhere in this schema:
+`orders.customer_name` is free text (no phone/email, so two different walk-in
+"Ram"s are indistinguishable), and `room_bookings.guest_phone` is per-booking, not a
+reusable profile. `customers` unifies both into one record keyed by phone, shared
+across the restaurant and hotel lines of business. Scope is deliberately **visit
+history only** — nothing here feeds discount eligibility; staff still pick a
+discount by hand exactly as before.
+
+- **customers** — one row per `(restaurant_id, phone)` (unique constraint; `phone`
+  is required and non-blank, `name`/`email` are optional). `visit_count` and
+  `total_spent` are maintained incrementally by the helpers below, never
+  recomputed from scratch. `first_seen_at` is set once on insert; `last_visit_at`
+  bumps on every visit.
+- **`upsert_customer_visit(restaurant_id, phone, name?)`** — the one place a
+  `customers` row is created or incremented. A blank phone is a no-op (returns
+  `null`) rather than an error, since phone capture is optional everywhere it's
+  offered. On conflict, `visit_count` increments, `last_visit_at` resets to `now()`,
+  and `name` is only filled in if it was previously null (`coalesce(customers.name,
+  excluded.name)`) — a later blank/different name entry can never clobber a known
+  one. Internal helper, no client grant; only called from inside the
+  `SECURITY DEFINER` functions below.
+- **`add_customer_spend(customer_id, amount)`** — no-op if either argument is
+  null or `amount <= 0`; otherwise adds `amount` to `total_spent`. Same
+  internal-only status as `upsert_customer_visit`.
+- **`link_order_to_customer(order_id, customer_phone, customer_name?)`** — the one
+  **client-facing** new RPC (`authenticated` only, SERVICE/RESTRODESK/ADMIN).
+  Used instead of adding a phone parameter to `create_order_with_items` itself, so
+  that function's signature never changes: staff create the order first, then link
+  it to a customer as a second, non-blocking step if a phone was entered.
+- **Where visits get recorded**, all via body-only edits in `0034` (no signature
+  changes except `submit_customer_order_request`, see below):
+  - `create_room_booking` — links the new booking to a customer at insert time.
+  - `approve_customer_order_request` — a QR self-order only counts as a visit once
+    it resolves to an actual order (a request can still be rejected), guarded by
+    `and customer_id is null` so approving a second request against an
+    already-linked order never relinks it to a different customer.
+  - `record_payment` / `record_room_booking_payment` — credit `add_customer_spend`
+    for the order's/booking's linked customer (if any) on every payment recorded,
+    not just the one that completes it.
+- **`submit_customer_order_request`** is the one function in this entire schema
+  whose parameter list changed. Postgres identifies a function by name *and* full
+  parameter type list, so `create or replace function` cannot add a trailing
+  parameter — it creates a second, overloaded function instead of replacing the
+  first, which would leave both signatures live and any call using only the
+  original arguments ambiguous. `0034` instead does
+  `drop function ... ; create function ... (..., p_customer_phone text default
+  null); grant execute ... to anon;` explicitly, re-deriving the exact prior
+  signature/grant from `0023` before dropping it. Every other function touched by
+  `0033`/`0034` keeps its signature byte-identical — body-only changes, no drop, no
+  re-grant.
+- New nullable columns: `orders.customer_id`, `room_bookings.customer_id` (both FK
+  → `customers`, `on delete set null`), `customer_order_requests.customer_phone`
+  (plain text, not yet linked to a customer — see `approve_customer_order_request`
+  above for why).
 
 See [RLS_POLICIES.md](./RLS_POLICIES.md) for who can read/write each table, and
 [DATABASE_SETUP.md](./DATABASE_SETUP.md) for how to stand this schema up on a real

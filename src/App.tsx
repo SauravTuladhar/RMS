@@ -24,6 +24,7 @@ const SignupPage = lazy(() => import('@/features/auth/SignupPage').then((m) => (
 
 const AdminBillingPage = lazy(() => import('@/features/admin/BillingPage').then((m) => ({ default: m.AdminBillingPage })))
 const AdminCategoriesPage = lazy(() => import('@/features/admin/CategoriesPage').then((m) => ({ default: m.AdminCategoriesPage })))
+const AdminCustomersPage = lazy(() => import('@/features/admin/CustomersPage').then((m) => ({ default: m.AdminCustomersPage })))
 const AdminDashboardPage = lazy(() => import('@/features/admin/DashboardPage').then((m) => ({ default: m.AdminDashboardPage })))
 const AdminErrorLogPage = lazy(() => import('@/features/admin/ErrorLogPage').then((m) => ({ default: m.AdminErrorLogPage })))
 const AdminExpensesPage = lazy(() => import('@/features/admin/ExpensesPage').then((m) => ({ default: m.AdminExpensesPage })))
@@ -120,6 +121,7 @@ function App() {
           <Route path="/admin/menu" element={<AdminMenuPage />} />
           <Route path="/admin/categories" element={<AdminCategoriesPage />} />
           <Route path="/admin/staff" element={<AdminStaffPage />} />
+          <Route path="/admin/customers" element={<AdminCustomersPage />} />
           <Route path="/admin/reports" element={<AdminReportsPage />} />
           <Route path="/admin/inventory" element={<AdminInventoryPage />} />
           <Route path="/admin/expenses" element={<AdminExpensesPage />} />

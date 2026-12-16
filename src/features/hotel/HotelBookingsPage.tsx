@@ -19,6 +19,7 @@ import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { formatNPR } from '@/lib/currency'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
+import { getCustomer } from '@/services/customers'
 import {
   cancelBooking,
   checkInBooking,
@@ -223,6 +224,11 @@ function BookingCard({
   onRefresh: () => void
 }) {
   const [busy, setBusy] = useState(false)
+  const customerQuery = useQuery({
+    queryKey: ['customer', booking.customer_id],
+    queryFn: () => getCustomer(booking.customer_id!),
+    enabled: !!booking.customer_id,
+  })
 
   async function handleAction(action: () => Promise<void>, successMessage: string, errorContext: string) {
     setBusy(true)
@@ -265,6 +271,12 @@ function BookingCard({
           <span className="font-medium text-foreground">{formatNPR(booking.total_amount)}</span>
         </div>
         {booking.special_requests && <p className="text-muted-foreground text-sm italic">{booking.special_requests}</p>}
+        {customerQuery.data && customerQuery.data.visit_count > 1 && (
+          <p className="text-muted-foreground text-sm">
+            Returning guest · {customerQuery.data.visit_count} visits · {formatNPR(customerQuery.data.total_spent)}{' '}
+            lifetime
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           {booking.status === 'PENDING' && (
             <>

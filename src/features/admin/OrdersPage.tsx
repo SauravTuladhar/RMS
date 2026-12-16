@@ -23,6 +23,7 @@ import { formatNPR } from '@/lib/currency'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
 import { listDiscounts } from '@/services/billing'
+import { getCustomer } from '@/services/customers'
 import {
   applyDiscount,
   cancelOrder,
@@ -251,6 +252,11 @@ function OrderDetailDialog({
     queryFn: () => listDiscounts(restaurantId),
     enabled: open,
   })
+  const customerQuery = useQuery({
+    queryKey: ['customer', order.customer_id],
+    queryFn: () => getCustomer(order.customer_id!),
+    enabled: open && !!order.customer_id,
+  })
 
   async function handleApplyDiscount() {
     try {
@@ -281,6 +287,13 @@ function OrderDetailDialog({
               </span>
               <StatusBadge status={order.order_status} />
             </div>
+
+            {customerQuery.data && (
+              <div className="text-muted-foreground text-sm">
+                {customerQuery.data.name || customerQuery.data.phone} · {customerQuery.data.visit_count} visit
+                {customerQuery.data.visit_count === 1 ? '' : 's'} · {formatNPR(customerQuery.data.total_spent)} lifetime
+              </div>
+            )}
 
             <div className="flex flex-col divide-y divide-dashed">
               {detailQuery.data.items.map((item) => (

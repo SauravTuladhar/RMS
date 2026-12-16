@@ -228,3 +228,22 @@ export async function getHotelReport(restaurantId: string, range: DateRange) {
 
   return { totalBookings, totalRevenue, totalNights, avgBookingValue, byRoom, byPaymentMethod, dailyBreakdown }
 }
+
+export async function getCustomerReport(restaurantId: string, range: DateRange) {
+  const { data: customers, error } = await supabase
+    .from('customers')
+    .select('id,name,phone,visit_count,total_spent,first_seen_at,last_visit_at')
+    .eq('restaurant_id', restaurantId)
+  if (error) throw error
+
+  const totalCustomers = customers.length
+  const repeatCustomers = customers.filter((c) => c.visit_count > 1).length
+  const repeatRate = totalCustomers > 0 ? repeatCustomers / totalCustomers : 0
+  const newCustomersInRange = customers.filter(
+    (c) => c.first_seen_at >= range.from.toISOString() && c.first_seen_at <= range.to.toISOString(),
+  ).length
+
+  const topCustomers = [...customers].sort((a, b) => b.total_spent - a.total_spent).slice(0, 10)
+
+  return { totalCustomers, repeatCustomers, repeatRate, newCustomersInRange, topCustomers }
+}
