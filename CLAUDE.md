@@ -2,8 +2,8 @@
 
 Guidance for Claude Code (and anyone else) working in this repo. This is a combined
 restaurant + hotel management system — see [README.md](./README.md) for the product
-overview and [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md) /
-[API_DOCUMENTATION.md](./API_DOCUMENTATION.md) / [RLS_POLICIES.md](./RLS_POLICIES.md)
+overview and [DATABASE_SCHEMA.md](./docs/DATABASE_SCHEMA.md) /
+[API_DOCUMENTATION.md](./docs/API_DOCUMENTATION.md) / [RLS_POLICIES.md](./docs/RLS_POLICIES.md)
 for the backend. This file documents the frontend's structure convention, which has
 never been written down before — it exists only by habit, so read this before adding
 a new page, service, or component so it lands in the right place.
@@ -39,7 +39,7 @@ domain, UI by type.
   (`type Room = Database['public']['Tables']['rooms']['Row']`, etc.) rather than
   hand-rolling parallel interfaces. Components never call `supabase.from`/`.rpc`
   directly — always go through a service function, called from a TanStack Query
-  hook. See [API_DOCUMENTATION.md](./API_DOCUMENTATION.md) for the full
+  hook. See [API_DOCUMENTATION.md](./docs/API_DOCUMENTATION.md) for the full
   service-to-RPC map.
 - **UI by type** — `src/components/{ui,layout,common}`. `ui/` is shadcn/ui
   primitives (don't hand-edit these beyond what shadcn generates). `layout/` is
@@ -73,7 +73,7 @@ unrelated change; call them out if you're asked to do a larger refactor.
   coverage today.
 - **Regenerating `src/integrations/supabase/types.ts`.** It's currently
   hand-maintained to track the migrations (see
-  [DATABASE_SETUP.md](./DATABASE_SETUP.md#6-regenerate-typescript-types-from-the-live-schema-optional-but-recommended)),
+  [DATABASE_SETUP.md](./docs/DATABASE_SETUP.md#6-regenerate-typescript-types-from-the-live-schema-optional-but-recommended)),
   and is already slightly stale — it lists the retired `OWNER` role
   (`export type AppRole = 'OWNER' | 'ADMIN' | 'SERVICE' | 'CHEF' | 'RESTRODESK' |
   'HOTELDESK'`) with no annotation that it's dead, unlike the hand-written docs in

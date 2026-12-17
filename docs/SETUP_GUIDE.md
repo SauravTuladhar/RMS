@@ -69,7 +69,7 @@ Each role lands on its own dashboard after login (`src/routes/roleHome.ts`):
 |---|---|---|
 | ADMIN | `/admin/dashboard` | Dashboard, Orders, Billing, Tables, Menu, Categories, Staff, Reports, Inventory, Expenses, Hotel Rooms, Hotel Bookings, Settings, Notifications, Error Log |
 | SERVICE | `/service/dashboard` | Dashboard, Tables, Orders, Menu, Notifications |
-| RESTRODESK | `/restrodesk/dashboard` | Dashboard, Tables, Orders, Billing, Menu, Inventory, Expenses, Notifications — mounts the same `features/service/*` and `features/admin/*` page components as SERVICE/ADMIN rather than having its own feature folder (see [CLAUDE.md](./CLAUDE.md)), just with Billing/Inventory/Expenses added and under `/restrodesk/*` |
+| RESTRODESK | `/restrodesk/dashboard` | Dashboard, Tables, Orders, Billing, Menu, Inventory, Expenses, Notifications — mounts the same `features/service/*` and `features/admin/*` page components as SERVICE/ADMIN rather than having its own feature folder (see [CLAUDE.md](../CLAUDE.md)), just with Billing/Inventory/Expenses added and under `/restrodesk/*` |
 | CHEF | `/chef/dashboard` | Dashboard, Orders, Completed, Notifications |
 | HOTELDESK | `/hoteldesk/dashboard` | Dashboard, Rooms, Bookings, Notifications |
 
