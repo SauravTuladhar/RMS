@@ -118,4 +118,50 @@ describe('staff service', () => {
       await expect(createStaffLogin(input)).rejects.toThrow('No response from create-staff')
     })
   })
+
+  describe('resetStaffPassword', () => {
+    const input = { userId: 'u1', password: 'new-password-123' }
+
+    it('resolves on success and invokes admin-change-password with the renamed body', async () => {
+      const { resetStaffPassword } = await import('@/services/staff')
+      functionsInvokeMock.mockResolvedValueOnce({ data: { success: true }, error: null })
+
+      await expect(resetStaffPassword(input)).resolves.toBeUndefined()
+      expect(functionsInvokeMock).toHaveBeenCalledWith('admin-change-password', {
+        body: { user_id: 'u1', password: 'new-password-123' },
+      })
+    })
+
+    it('throws the message from the FunctionsHttpError response body', async () => {
+      const { resetStaffPassword } = await import('@/services/staff')
+      const error = new FunctionsHttpError({ json: () => Promise.resolve({ error: 'not authorized' }) })
+      functionsInvokeMock.mockResolvedValueOnce({ data: null, error })
+
+      await expect(resetStaffPassword(input)).rejects.toThrow('not authorized')
+    })
+
+    it('falls back to error.message when context.json() rejects', async () => {
+      const { resetStaffPassword } = await import('@/services/staff')
+      const error = new FunctionsHttpError({ json: () => Promise.reject(new Error('parse failed')) })
+      functionsInvokeMock.mockResolvedValueOnce({ data: null, error })
+
+      await expect(resetStaffPassword(input)).rejects.toThrow(error.message)
+    })
+
+    it('falls back to error.message when the response body has no error field', async () => {
+      const { resetStaffPassword } = await import('@/services/staff')
+      const error = new FunctionsHttpError({ json: () => Promise.resolve({ some: 'other field' }) })
+      functionsInvokeMock.mockResolvedValueOnce({ data: null, error })
+
+      await expect(resetStaffPassword(input)).rejects.toThrow(error.message)
+    })
+
+    it('rethrows a non-FunctionsHttpError as-is', async () => {
+      const { resetStaffPassword } = await import('@/services/staff')
+      const error = new Error('network down')
+      functionsInvokeMock.mockResolvedValueOnce({ data: null, error })
+
+      await expect(resetStaffPassword(input)).rejects.toBe(error)
+    })
+  })
 })
