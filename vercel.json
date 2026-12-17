@@ -1,4 +1,5 @@
 {
+  "ignoreCommand": "npm ci && npm run lint && npx tsc -b && npm run test:unit && exit 1 || exit 0",
   "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }],
   "headers": [
     {
