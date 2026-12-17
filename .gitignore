@@ -38,3 +38,19 @@ documentation.docx
 *.njsproj
 *.sln
 *.sw?
+
+# Claude Code's own per-machine runtime/session state -- never shared state,
+# must never be committed. Project-authored tooling (.claude/agents/,
+# .claude/skills/) is unaffected since these are specific files/subpaths, not
+# a blanket .claude/* ignore.
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
+.claude/scheduled_tasks.json
+.claude/routines/.state/
+.claude/worktrees/
+.claude/checkpoints/
+.claude/mailbox/
+.claude/agent-registry.json
+.claude/agent-memory-local
+.claude/first-run
+.claude/assistant-daemon-state.json
