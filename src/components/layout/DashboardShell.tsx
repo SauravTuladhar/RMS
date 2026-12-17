@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Bell, MoreHorizontal, UtensilsCrossed, Volume2, VolumeX } from 'lucide-react'
+import { Bell, KeyRound, MoreHorizontal, UtensilsCrossed, Volume2, VolumeX } from 'lucide-react'
 import { useState } from 'react'
 import type { ComponentType } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
@@ -12,6 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { ChangePasswordDialog } from '@/components/common/ChangePasswordDialog'
 import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { useAuth } from '@/features/auth/useAuth'
 import { useNotificationSound } from '@/hooks/useNotificationSound'
@@ -72,6 +73,7 @@ export function DashboardShell({ navItems }: { navItems: NavItem[] }) {
   const restaurantId = useRestaurantId()
   const restaurantQuery = useQuery({ queryKey: ['restaurant', restaurantId], queryFn: () => getRestaurant(restaurantId) })
   const [moreOpen, setMoreOpen] = useState(false)
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false)
 
   const notificationsItem = navItems.find((item) => item.label === 'Notifications')
   const { unreadCount, muted, toggleMuted } = useNotificationSound(!!notificationsItem)
@@ -138,6 +140,15 @@ export function DashboardShell({ navItems }: { navItems: NavItem[] }) {
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onSelect={(e) => {
+                    e.preventDefault()
+                    setChangePasswordOpen(true)
+                  }}
+                >
+                  <KeyRound className="size-4" />
+                  Change password
+                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => void signOut()}>Sign out</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -200,6 +211,8 @@ export function DashboardShell({ navItems }: { navItems: NavItem[] }) {
           </nav>
         </DialogContent>
       </Dialog>
+
+      <ChangePasswordDialog open={changePasswordOpen} onOpenChange={setChangePasswordOpen} />
     </div>
   )
 }

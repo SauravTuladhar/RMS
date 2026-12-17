@@ -43,3 +43,16 @@ export async function createStaffLogin(input: {
   if (!data) throw new Error('No response from create-staff')
   return data
 }
+
+export async function resetStaffPassword(input: { userId: string; password: string }) {
+  const { error } = await supabase.functions.invoke<{ success: true }>('admin-change-password', {
+    body: { user_id: input.userId, password: input.password },
+  })
+  if (error) {
+    if (error instanceof FunctionsHttpError) {
+      const body = await error.context.json().catch(() => null)
+      throw new Error(body?.error ?? error.message)
+    }
+    throw error
+  }
+}

@@ -16,7 +16,9 @@ import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
 import { roleLabel } from '@/lib/roleLabel'
-import { createStaffLogin, listStaff, updateStaff, type Staff } from '@/services/staff'
+import { createStaffLogin, listStaff, resetStaffPassword, updateStaff, type Staff } from '@/services/staff'
+
+const MIN_PASSWORD_LENGTH = 8
 
 const CREATABLE_ROLES = ['ADMIN', 'SERVICE', 'RESTRODESK', 'CHEF', 'HOTELDESK'] as const
 
@@ -196,6 +198,92 @@ function StaffEditDialog({ staff, onSaved }: { staff: Staff; onSaved: () => void
   )
 }
 
+function ResetStaffPasswordDialog({ staff }: { staff: Staff }) {
+  const [open, setOpen] = useState(false)
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  function reset() {
+    setPassword('')
+    setConfirmPassword('')
+  }
+
+  async function handleSubmit() {
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      toast.error(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`)
+      return
+    }
+    if (password !== confirmPassword) {
+      toast.error('Passwords do not match')
+      return
+    }
+    setSubmitting(true)
+    try {
+      await resetStaffPassword({ userId: staff.id, password })
+      toast.success(`Password updated for ${staff.full_name}`)
+      setOpen(false)
+    } catch (error) {
+      logClientError('StaffPage.ResetStaffPasswordDialog.handleSubmit', error)
+      toast.error(getErrorMessage(error, 'Could not reset password'))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (!next) reset()
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm">
+          Reset password
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Reset password for {staff.full_name}</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col gap-3">
+          <p className="text-muted-foreground text-sm">
+            Sets a new password for this staff member immediately. Share it with them out of band — they aren't
+            notified automatically.
+          </p>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`reset_password_${staff.id}`}>New password</Label>
+            <Input
+              id={`reset_password_${staff.id}`}
+              type="password"
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`reset_confirm_password_${staff.id}`}>Confirm new password</Label>
+            <Input
+              id={`reset_confirm_password_${staff.id}`}
+              type="password"
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button onClick={handleSubmit} disabled={submitting}>
+            {submitting ? 'Updating…' : 'Update password'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export function AdminStaffPage() {
   const restaurantId = useRestaurantId()
   const queryClient = useQueryClient()
@@ -244,6 +332,7 @@ export function AdminStaffPage() {
                 <div className="flex items-center gap-2">
                   <Badge variant="secondary">{roleLabel(staff.role)}</Badge>
                   {!staff.is_active && <Badge variant="outline">Inactive</Badge>}
+                  <ResetStaffPasswordDialog staff={staff} />
                   <StaffEditDialog staff={staff} onSaved={refresh} />
                 </div>
               </div>

@@ -184,7 +184,7 @@ Supabase client and returns typed results:
 | `services/menu.ts` | menu items + categories CRUD; also reused as-is by the public customer page, since it's plain `.from()` reads and the `0013` anon SELECT policies cover it |
 | `services/inventory.ts` | inventory item CRUD and stock adjustments |
 | `services/expenses.ts` | expense CRUD |
-| `services/staff.ts` | staff profile reads, invokes the `create-staff` Edge Function (accepts `ADMIN`/`SERVICE`/`RESTRODESK`/`CHEF`/`HOTELDESK`) |
+| `services/staff.ts` | staff profile reads, invokes the `create-staff` Edge Function (accepts `ADMIN`/`SERVICE`/`RESTRODESK`/`CHEF`/`HOTELDESK`) and the `admin-change-password` Edge Function (`resetStaffPassword`) |
 | `services/reports.ts` | aggregate/report reads (sales, inventory, etc.) |
 | `services/notifications.ts` | notification reads/marking read |
 | `services/settings.ts` | restaurant settings reads/updates |
@@ -206,6 +206,7 @@ dashboard — and, for the two `customer*` services above, the public ordering p
 | Function | Purpose |
 |---|---|
 | `create-staff` (`supabase/functions/create-staff`) | Creates an `auth.users` + `profiles` row for a new staff member. Caller must be an active `ADMIN`; the new profile's role must be one of `ADMIN`/`SERVICE`/`RESTRODESK`/`CHEF`/`HOTELDESK`. Runs server-side with the service-role key because `auth.admin.createUser()` is not reachable from the browser client. Deploy with `supabase functions deploy create-staff`. |
+| `admin-change-password` (`supabase/functions/admin-change-password`) | Resets another staff member's password. Caller must be an active `ADMIN`, and the target profile must belong to the caller's own `restaurant_id` (an ADMIN can't reset staff passwords in a different restaurant). Enforces a minimum password length server-side and never logs the password. Runs server-side with the service-role key because `auth.admin.updateUserById()` is not reachable from the browser client; a user's *own* password change (`ChangePasswordDialog`) doesn't need this function and goes through `supabase.auth.updateUser()` directly. Deploy with `supabase functions deploy admin-change-password`. |
 
 ## Realtime
 

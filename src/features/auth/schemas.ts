@@ -36,3 +36,22 @@ export const resetPasswordSchema = z
     path: ['confirmPassword'],
   })
 export type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>
+
+// Self-service "change my password" from inside the app (ChangePasswordDialog) --
+// distinct from resetPasswordSchema above, which only runs on the Supabase recovery
+// link where there's no prior password to confirm.
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Current password is required'),
+    password: z.string().min(8, 'Password must be at least 8 characters'),
+    confirmPassword: z.string().min(1, 'Confirm your password'),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  })
+  .refine((data) => data.currentPassword !== data.password, {
+    message: 'New password must be different from your current password',
+    path: ['password'],
+  })
+export type ChangePasswordFormValues = z.infer<typeof changePasswordSchema>
