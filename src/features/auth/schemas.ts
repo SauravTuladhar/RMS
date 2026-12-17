@@ -9,6 +9,7 @@ export type LoginFormValues = z.infer<typeof loginSchema>
 export const signupSchema = z
   .object({
     restaurantName: z.string().trim().min(2, 'Restaurant name is required'),
+    code: z.string().trim().min(1, 'Code is required'),
     fullName: z.string().trim().min(2, 'Your name is required'),
     email: z.string().trim().min(1, 'Email is required').email('Enter a valid email'),
     phone: z.string().trim().optional(),

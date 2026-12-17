@@ -32,6 +32,7 @@ export function SignupPage() {
           pending_restaurant_name: values.restaurantName,
           pending_full_name: values.fullName,
           pending_phone: values.phone || null,
+          pending_signup_code: values.code,
         },
       },
     })
@@ -49,6 +50,7 @@ export function SignupPage() {
       p_restaurant_name: values.restaurantName,
       p_full_name: values.fullName,
       p_phone: values.phone || null,
+      p_signup_code: values.code,
     })
     if (rpcError) {
       toast.error(getErrorMessage(rpcError, 'Unable to create restaurant'))
@@ -66,6 +68,11 @@ export function SignupPage() {
           <Label htmlFor="restaurantName">Restaurant name</Label>
           <Input id="restaurantName" {...register('restaurantName')} />
           {errors.restaurantName && <p className="text-destructive text-sm">{errors.restaurantName.message}</p>}
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="code">Registration code</Label>
+          <Input id="code" {...register('code')} />
+          {errors.code && <p className="text-destructive text-sm">{errors.code.message}</p>}
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="fullName">Your name</Label>

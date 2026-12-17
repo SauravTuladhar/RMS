@@ -60,9 +60,24 @@ in `auth.users`, which only exists once someone has signed up).
 
 1. In the app (once auth is built in a later phase) or via Supabase Studio → 
    Authentication → Users → "Add user", sign up/create a user with an email + password.
-2. While signed in as that user, call the bootstrap RPC once:
+2. While signed in as that user, call the bootstrap RPC once. Since `0035`, this
+   also requires a valid, active signup code from `public.signup_codes` (seeded
+   with `'Create Business'`). **Positional order matters here and is easy to get
+   wrong**: `p_signup_code` is declared *before* the defaulted `p_phone` (Postgres
+   requires non-default parameters to precede defaulted ones — see
+   [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md#signup-access-control-0035_signup_access_codesql)),
+   so the 4th positional argument is `p_phone`, not the code. Prefer named
+   notation, which is order-independent and matches how the app's own signup
+   pages call this RPC:
    ```sql
-   select public.create_restaurant_and_admin('Momo Palace', 'Your Name', '+977-9800000000');
+   select public.create_restaurant_and_admin(
+     p_restaurant_name => 'Momo Palace',
+     p_full_name => 'Your Name',
+     p_signup_code => 'Create Business',
+     p_phone => '+977-9800000000'
+   );
+   -- equivalent positionally (note the code comes 3rd, phone 4th):
+   select public.create_restaurant_and_admin('Momo Palace', 'Your Name', 'Create Business', '+977-9800000000');
    ```
    This creates a *new* restaurant and makes the caller its ADMIN. If you want this
    user attached to the restaurant the seed script already created instead, run this
@@ -131,6 +146,7 @@ code assumes the exact shape documented in
 | `0025_merge_owner_role_into_admin.sql` | moves every `OWNER` profile to `ADMIN`; replaces `create_restaurant_and_owner()` with `create_restaurant_and_admin()` |
 | `0026_fix_discount_select_and_allow_clear_after_bill.sql` | discount-select and table-clear-after-bill bug fixes |
 | `0027_fix_held_order_table_id_collision.sql` | detaches a held order's `table_id` so it can't collide with a table being reseated while the order is on hold |
+| `0035_signup_access_code.sql` | adds `signup_codes` (internal-only, zero RLS policies, seeded with one code); `create_restaurant_and_admin` now requires a matching, active `p_signup_code` |
 
 ## What has **not** been tested yet
 

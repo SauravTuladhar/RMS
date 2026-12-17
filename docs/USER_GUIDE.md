@@ -29,8 +29,11 @@ Every screen shows your role and name in the top-right corner; click your avatar
 ## Getting a login
 
 - **First time setting up a restaurant**: go to `/signup`, fill in the restaurant
-  name and your name/email/password, and confirm your email. You'll land on
-  `/complete-setup`, which finishes automatically and makes you the **Admin**.
+  name, a **registration code**, and your name/email/password, then confirm your
+  email. The registration code is a shared phrase an operator of this app gives
+  out to anyone it's okay to let create a new restaurant — signup fails with
+  "Invalid registration code" without it. You'll land on `/complete-setup`, which
+  finishes automatically and makes you the **Admin**.
 - **Everyone else** (Service, RestroDesk, Chef, HotelDesk): an Admin creates your
   login from **Staff** (see below) and shares a temporary password with you. Sign in
   at `/login` with that email/password.

@@ -1008,7 +1008,12 @@ export type Database = {
     Views: Record<string, never>
     Functions: {
       create_restaurant_and_admin: {
-        Args: { p_restaurant_name: string; p_full_name: string; p_phone?: string | null }
+        Args: {
+          p_restaurant_name: string
+          p_full_name: string
+          p_signup_code: string
+          p_phone?: string | null
+        }
         Returns: string
       }
       create_order_with_items: {

@@ -17,8 +17,10 @@ and rewrites `discounts_select`/`discounts_write`), `0025` (merges `OWNER` into
 `apply_order_discount` to RESTRODESK/ADMIN, `requires_authorization` to ADMIN —
 an RPC-level check, not a `discounts_select`/`discounts_write` policy change), `0032`
 (`get_public_menu`, a second anon-read path onto menu data alongside the direct
-`anon` SELECT policies from `0013`), and `0033`/`0034` (the `customers` table and
-its RLS — see [the customer loyalty section](#customer-loyalty-customers) below).
+`anon` SELECT policies from `0013`), `0033`/`0034` (the `customers` table and
+its RLS — see [the customer loyalty section](#customer-loyalty-customers) below),
+and `0035` (the `signup_codes` table — see
+[the signup access control section](#signup-access-control-signup_codes) below).
 This document explains the *why* behind each policy group — see
 [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md#what-changed-after-0013) for what each of
 those later migrations actually changed. **Role names below are the current,
@@ -87,6 +89,7 @@ change — price, quantity, name, and which order/batch it belongs to cannot.
 | `expenses` | RESTRODESK/ADMIN (RESTRODESK added `0015`) | RESTRODESK/ADMIN |
 | `audit_logs` | ADMIN only | system only, via `write_audit_log()` |
 | `rooms` / `room_bookings` / `room_booking_payments` | HOTELDESK/ADMIN (single combined `..._all` policy per table, added `0022`) | HOTELDESK/ADMIN direct (no RPC indirection needed for staff reads/writes — see below) |
+| `signup_codes` | **nobody** — RLS enabled, zero policies (added `0035`) | **nobody** — only read, never written, from inside the `SECURITY DEFINER` `create_restaurant_and_admin()` function; see below |
 
 ## Defense-in-depth triggers (beyond row visibility)
 
@@ -209,6 +212,39 @@ calling either internal helper. See
 for the full design and
 [API_DOCUMENTATION.md](./API_DOCUMENTATION.md#customer-loyalty-rpcs-0033_customerssql-0034_customer_visit_linkingsql)
 for signatures.
+
+## Signup access control (`signup_codes`)
+
+`0035_signup_access_code.sql` adds `signup_codes` — a gate on self-service
+restaurant signup (anyone who can create an `auth.users` row can otherwise call
+`create_restaurant_and_admin()` and bootstrap a brand-new restaurant + ADMIN for
+free). Unlike every other table in this schema, `signup_codes` gets **no
+policies at all**:
+
+```sql
+alter table public.signup_codes enable row level security;
+-- no create policy statements follow
+```
+
+RLS is enabled with zero policies, which means — by Postgres's default-deny
+behavior — nothing is selectable, insertable, updatable, or deletable by `anon`
+or `authenticated` through PostgREST, period. There is deliberately no
+`signup_codes_select` or similar policy, because there is no legitimate reason
+for any client, staff or not, to read this table directly: a signup code's only
+job is to be checked server-side, not displayed. This is the same
+internal-only philosophy already used for helper functions like
+`upsert_customer_visit`/`add_customer_spend` (`0033_customers.sql`) that have no
+client grant — here it's applied to a *table* instead of a function.
+
+The sole reader is the `exists (select 1 from public.signup_codes where code =
+p_signup_code and is_active)` check inside the `SECURITY DEFINER`
+`create_restaurant_and_admin()` function, which runs with the privileges of its
+owner (not the caller), so RLS on `signup_codes` never blocks that internal
+lookup. See
+[DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md#signup-access-control-0035_signup_access_codesql)
+for the table shape and
+[API_DOCUMENTATION.md](./API_DOCUMENTATION.md) for the updated
+`create_restaurant_and_admin` signature.
 
 ## Cross-restaurant isolation
 

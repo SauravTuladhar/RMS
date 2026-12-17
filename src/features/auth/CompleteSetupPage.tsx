@@ -15,6 +15,7 @@ import { useAuth } from './useAuth'
 
 const manualSchema = z.object({
   restaurantName: z.string().trim().min(2, 'Restaurant name is required'),
+  code: z.string().trim().min(1, 'Code is required'),
   fullName: z.string().trim().min(2, 'Your name is required'),
 })
 type ManualFormValues = z.infer<typeof manualSchema>
@@ -36,6 +37,7 @@ export function CompleteSetupPage() {
   const pendingRestaurantName = user?.user_metadata?.pending_restaurant_name as string | undefined
   const pendingFullName = user?.user_metadata?.pending_full_name as string | undefined
   const pendingPhone = user?.user_metadata?.pending_phone as string | null | undefined
+  const pendingSignupCode = user?.user_metadata?.pending_signup_code as string | undefined
 
   const {
     register,
@@ -43,11 +45,12 @@ export function CompleteSetupPage() {
     formState: { errors, isSubmitting },
   } = useForm<ManualFormValues>({ resolver: zodResolver(manualSchema) })
 
-  async function createRestaurant(restaurantName: string, fullName: string, phone?: string | null) {
+  async function createRestaurant(restaurantName: string, code: string, fullName: string, phone?: string | null) {
     const { error } = await supabase.rpc('create_restaurant_and_admin', {
       p_restaurant_name: restaurantName,
       p_full_name: fullName,
       p_phone: phone ?? null,
+      p_signup_code: code,
     })
     if (error) {
       toast.error(getErrorMessage(error, 'Unable to create restaurant'))
@@ -60,16 +63,16 @@ export function CompleteSetupPage() {
 
   useEffect(() => {
     if (attempted.current) return
-    if (!pendingRestaurantName || !pendingFullName) {
+    if (!pendingRestaurantName || !pendingFullName || !pendingSignupCode) {
       setIsAutoRunning(false)
       return
     }
     attempted.current = true
-    void createRestaurant(pendingRestaurantName, pendingFullName, pendingPhone).finally(() =>
+    void createRestaurant(pendingRestaurantName, pendingSignupCode, pendingFullName, pendingPhone).finally(() =>
       setIsAutoRunning(false),
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingRestaurantName, pendingFullName, pendingPhone])
+  }, [pendingRestaurantName, pendingSignupCode, pendingFullName, pendingPhone])
 
   if (isAutoRunning) {
     return (
@@ -83,13 +86,18 @@ export function CompleteSetupPage() {
     <AuthLayout title="Finish setting up" description="One more step to create your restaurant">
       <form
         className="flex flex-col gap-4"
-        onSubmit={handleSubmit((values) => createRestaurant(values.restaurantName, values.fullName))}
+        onSubmit={handleSubmit((values) => createRestaurant(values.restaurantName, values.code, values.fullName))}
         noValidate
       >
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="restaurantName">Restaurant name</Label>
           <Input id="restaurantName" {...register('restaurantName')} />
           {errors.restaurantName && <p className="text-destructive text-sm">{errors.restaurantName.message}</p>}
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="code">Registration code</Label>
+          <Input id="code" {...register('code')} />
+          {errors.code && <p className="text-destructive text-sm">{errors.code.message}</p>}
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="fullName">Your name</Label>

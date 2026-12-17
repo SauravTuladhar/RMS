@@ -1,6 +1,6 @@
 # Database Schema
 
-Source of truth: `supabase/migrations/0001` through `0034`. This document is a
+Source of truth: `supabase/migrations/0001` through `0035`. This document is a
 table-by-table reference generated from those migrations; if the two ever disagree,
 the SQL wins.
 
@@ -51,7 +51,8 @@ the SQL wins.
 - **`0025_merge_owner_role_into_admin.sql`** — every `profiles.role = 'OWNER'` row is
   updated to `'ADMIN'`, and `create_restaurant_and_owner()` is dropped in favor of
   `create_restaurant_and_admin(p_restaurant_name, p_full_name, p_phone default null)`
-  (same bootstrap behavior, creates an `ADMIN` instead). `OWNER` is **not** removed
+  (same bootstrap behavior, creates an `ADMIN` instead; superseded by `0035`, which
+  adds a required `p_signup_code` parameter — see below). `OWNER` is **not** removed
   from the `app_role` enum itself (dropping an enum value requires recreating the
   type and every function signature referencing it — high-risk for no behavioral
   benefit); it's simply retired — nothing assigns or checks for it anymore. A few
@@ -94,6 +95,19 @@ the SQL wins.
   dedicated [Customer loyalty / repeat visits](#customer-loyalty--repeat-visits-0033_customerssql-0034_customer_visit_linkingsql)
   section below.
 
+### What changed after `0034`
+
+- **`0035_signup_access_code.sql`** — gates self-service restaurant signup behind
+  a shared registration code. Adds `signup_codes` (internal-only — RLS enabled,
+  zero policies, never selectable by `anon`/`authenticated`; see
+  [RLS_POLICIES.md](./RLS_POLICIES.md)), seeded with one row (`code =
+  'Create Business'`). `create_restaurant_and_admin` is dropped and recreated
+  with a new required `p_signup_code text` parameter, checked against
+  `signup_codes` (`code` matches and `is_active`) before any insert happens; see
+  [Current authoritative definition of each repeatedly-redefined RPC](#current-authoritative-definition-of-each-repeatedly-redefined-rpc)
+  below for the exact signature (the parameter order isn't simply
+  "append `p_signup_code` at the end" — see the note there).
+
 ### Current authoritative definition of each repeatedly-redefined RPC
 
 Several RPCs have been through more than one `create or replace function` across the
@@ -102,6 +116,7 @@ right now" from git history each time, here's where each one currently stands:
 
 | Function | Current definition lives in |
 | --- | --- |
+| `create_restaurant_and_admin` | `0035` — signature is now `(p_restaurant_name text, p_full_name text, p_signup_code text, p_phone text default null)` (`p_signup_code` is required, checked against `signup_codes`). Note the declared order: `p_signup_code` comes *before* the defaulted `p_phone`, not after it — Postgres rejects a non-default parameter following a defaulted one at `create function` time, so the new required parameter couldn't simply be appended last. Both call sites (`src/features/auth/SignupPage.tsx`, `src/features/auth/CompleteSetupPage.tsx`) call it via `supabase.rpc(name, { ...namedParams })`, i.e. named dispatch, so the reordering is invisible to them. |
 | `create_order_with_items` | `0014` (adds RESERVED-table seating) |
 | `add_order_batch`, `update_order_item_status`, `request_bill`, `close_table`, `resume_held_order`, `merge_tables`, `transfer_order_table` | `0014` |
 | `apply_order_discount` | `0028` (restricts to RESTRODESK/ADMIN, enforces `requires_authorization`) |
@@ -177,6 +192,27 @@ route namespace (with `/waiter/*` and `/frontdesk/*` kept as redirects) — see
 - **restaurant_settings** — one row per restaurant. `tax_percent` / `service_charge_percent`
   are configured here, never hardcoded in application code. `next_order_sequence` /
   `next_invoice_sequence` back the sequential numbering used by the order/invoice RPCs.
+
+## Signup access control (`0035_signup_access_code.sql`)
+
+- **signup_codes** — `id uuid` primary key, `code text` (`unique`, not null),
+  `is_active boolean` (default `true`), `created_at timestamptz`. Seeded with a
+  single row (`code = 'Create Business'`). RLS is enabled with **zero
+  policies** — not even a SELECT — so this table is unreadable/unwritable by
+  both `anon` and `authenticated` via PostgREST; the only code path that reads
+  it is the `SECURITY DEFINER` check inside `create_restaurant_and_admin` (see
+  [RLS_POLICIES.md](./RLS_POLICIES.md)). There is no RPC to manage codes from
+  the client yet — rotating/adding a code is a manual `insert`/`update` against
+  this table via the Supabase SQL editor or service-role access.
+- **create_restaurant_and_admin** — now requires a new parameter,
+  `p_signup_code text` (no default; declared as the 3rd parameter, pushing the
+  defaulted `p_phone` to 4th — see below for why), checked with
+  `exists (select 1 from signup_codes where code = p_signup_code and is_active)`
+  right after the existing "already has a profile"/"no authenticated user"
+  guards and before any insert. See the note under
+  [Current authoritative definition of each repeatedly-redefined RPC](#current-authoritative-definition-of-each-repeatedly-redefined-rpc)
+  for why `p_signup_code` is declared *before* the defaulted `p_phone` rather
+  than appended last.
 
 ## Tables & menu (`0003_tables_menu.sql`, `qr_token` added in `0013`)
 

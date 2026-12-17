@@ -24,8 +24,21 @@ ever `OWNER` again):
 **Authenticated staff RPCs** (callable only by a signed-in profile; each does its own
 role check inside, not just RLS):
 
-- `create_restaurant_and_admin` — bootstraps a new restaurant + its ADMIN (replaces
-  the pre-`0025` `create_restaurant_and_owner`, which bootstrapped an `OWNER`).
+- `create_restaurant_and_admin(p_restaurant_name, p_full_name, p_signup_code,
+  p_phone default null)` — bootstraps a new restaurant + its ADMIN (replaces the
+  pre-`0025` `create_restaurant_and_owner`, which bootstrapped an `OWNER`). Since
+  `0035`, also requires `p_signup_code` (no default): the call fails with
+  `Invalid registration code` unless it matches an `is_active` row in the
+  internal-only `signup_codes` table (currently seeded with one code, `'Create
+  Business'` — see [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md#signup-access-control-0035_signup_access_codesql)
+  and [RLS_POLICIES.md](./RLS_POLICIES.md)). Note `p_signup_code` is declared
+  *before* `p_phone` in the signature, not appended after it — Postgres requires
+  non-default parameters to precede defaulted ones. Both current call sites use
+  named parameters via `supabase.rpc('create_restaurant_and_admin', { p_restaurant_name,
+  p_full_name, p_phone, p_signup_code })`, so argument order in the JS call is
+  unaffected: `src/features/auth/SignupPage.tsx` (public signup form) and
+  `src/features/auth/CompleteSetupPage.tsx` (manual-setup fallback after OAuth/
+  magic-link signup).
 - `create_order_with_items` — SERVICE/RESTRODESK/ADMIN. Seats a `DINE_IN` order on
   an `AVAILABLE` **or `RESERVED`** table (the latter since `0012`).
 - `add_order_batch` — SERVICE/RESTRODESK/ADMIN. Adds a new kitchen ticket to an
