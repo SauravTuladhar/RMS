@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Bell, KeyRound, MoreHorizontal, UtensilsCrossed, Volume2, VolumeX } from 'lucide-react'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import type { ComponentType } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -12,7 +12,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { ChangePasswordDialog } from '@/components/common/ChangePasswordDialog'
 import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { useAuth } from '@/features/auth/useAuth'
 import { useNotificationSound } from '@/hooks/useNotificationSound'
@@ -27,6 +26,12 @@ export interface NavItem {
   to: string
   icon?: ComponentType<{ className?: string }>
 }
+
+// Lazy: pulls in react-hook-form + the zod resolver, which otherwise would ship in
+// every dashboard's main bundle even though the dialog is rarely opened.
+const ChangePasswordDialog = lazy(() =>
+  import('@/components/common/ChangePasswordDialog').then((m) => ({ default: m.ChangePasswordDialog })),
+)
 
 function initialsFor(fullName: string | undefined) {
   if (!fullName) return '?'
@@ -74,6 +79,9 @@ export function DashboardShell({ navItems }: { navItems: NavItem[] }) {
   const restaurantQuery = useQuery({ queryKey: ['restaurant', restaurantId], queryFn: () => getRestaurant(restaurantId) })
   const [moreOpen, setMoreOpen] = useState(false)
   const [changePasswordOpen, setChangePasswordOpen] = useState(false)
+  // Deferred past the first open so the lazy chunk is only fetched once needed, then
+  // kept mounted (even while closed) so the dialog's close animation still plays.
+  const [changePasswordTouched, setChangePasswordTouched] = useState(false)
 
   const notificationsItem = navItems.find((item) => item.label === 'Notifications')
   const { unreadCount, muted, toggleMuted } = useNotificationSound(!!notificationsItem)
@@ -143,6 +151,7 @@ export function DashboardShell({ navItems }: { navItems: NavItem[] }) {
                 <DropdownMenuItem
                   onSelect={(e) => {
                     e.preventDefault()
+                    setChangePasswordTouched(true)
                     setChangePasswordOpen(true)
                   }}
                 >
@@ -212,7 +221,11 @@ export function DashboardShell({ navItems }: { navItems: NavItem[] }) {
         </DialogContent>
       </Dialog>
 
-      <ChangePasswordDialog open={changePasswordOpen} onOpenChange={setChangePasswordOpen} />
+      {changePasswordTouched && (
+        <Suspense fallback={null}>
+          <ChangePasswordDialog open={changePasswordOpen} onOpenChange={setChangePasswordOpen} />
+        </Suspense>
+      )}
     </div>
   )
 }
