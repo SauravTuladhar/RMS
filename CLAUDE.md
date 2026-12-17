@@ -85,3 +85,57 @@ unrelated change; call them out if you're asked to do a larger refactor.
   then diff the result against the current file before committing. Not done as
   part of this pass because this session has no Supabase CLI credentials — it
   needs a human (or an agent) with access to the linked project to run it.
+
+## Working efficiently in this repo
+
+Project-scoped agents (`.claude/agents/`) and skills (`.claude/skills/`) encode
+this repo's recurring, pattern-shaped workflows so you don't redo them from
+scratch inline, and so each runs on the cheapest model that can reliably do the
+job. Reach for these instead of hand-rolling the same work again:
+
+- **`/add-page <role> <what it does>`** (→ `feature-page-author` agent) — scaffold
+  a new dashboard page (and service function, if needed) in the right feature
+  folder, wired into `src/App.tsx` routes and `src/routes/navItems.ts`.
+- **`/add-service-test <service-file>`** (→ `service-test-writer` agent) — write or
+  update Vitest tests for a `src/services/*.ts` file against this repo's Supabase
+  query-builder mock helper. Use whenever a service file is new, changed, or
+  untested.
+- **`/add-component-test <file>`** (→ `component-test-writer` agent) — write Vitest
+  + React Testing Library tests for anything in `src/components/`, `src/hooks/`,
+  or `src/lib/` — i.e. anything that isn't a service wrapper.
+- **`/add-e2e-test <flow>`** (→ `e2e-test-writer` agent) — write a Playwright spec
+  under `tests/e2e/` for a flow that spans multiple roles/pages and needs
+  live-backend coverage. Runs against real production data, so it follows strict
+  cleanup/safety conventions — see `tests/e2e/README.md`.
+- **`/add-migration <what it needs to do>`** (→ `migration-author` agent) — author
+  a new `supabase/migrations/NNNN_*.sql` file following the house security rules
+  (`is_active_staff` checks, idempotency keys for financial/order RPCs) and update
+  all four `docs/` files in the same change.
+- **`/add-edge-function <what it needs to do>`** (→ `edge-function-author` agent)
+  — author a new `supabase/functions/<name>/index.ts` for an operation that needs
+  the service-role key (admin user creation, password resets) and can't run from
+  the browser client. Prefer a `SECURITY DEFINER` RPC (`/add-migration`) unless
+  the task genuinely needs the admin API.
+- **`rls-security-reviewer` agent** — read-only; run it after any change to
+  `supabase/migrations/` or RLS policies, before committing, to catch
+  client-trusted roles/`restaurant_id`, unchecked `SECURITY DEFINER` functions, or
+  cross-restaurant data leakage.
+- **`convention-reviewer` agent** — read-only; run it after adding/changing a
+  page, component, hook, or service, before committing, to catch drift from this
+  file's own structure convention (components bypassing the service layer,
+  hand-rolled types, a new page missing route/nav wiring, a stray
+  `features/restrodesk/`).
+- **`verify-runner` agent** — runs `npm run lint`, `npx tsc -b`, `npx vitest run`,
+  and `npm run build` and reports pass/fail concisely. Use before any commit.
+- **`/fix-verify`** (→ `verify-fixer` agent) — runs the same loop and
+  automatically fixes mechanical failures (unused imports, obvious type errors);
+  never touches a failing test's assertions, always reports those for you to
+  decide.
+- **`/sync-docs <what changed>`** (→ `docs-sync` agent) — update
+  `docs/USER_GUIDE.md`, `docs/SETUP_GUIDE.md`, and/or `docs/TESTING_GUIDE.md`
+  after a feature/role/setup/test-suite change — these three have no other
+  owner (the four schema docs are `migration-author`'s job).
+- **`/pre-deploy-check`** — the full pre-deploy checklist: verification, then
+  migrations/Edge Functions/push, each step explicitly confirmed. Doesn't
+  auto-trigger (`disable-model-invocation`) — invoke it by name when you're
+  actually about to deploy.
