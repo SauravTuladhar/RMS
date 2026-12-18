@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { Receipt as ReceiptIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -15,6 +15,7 @@ import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { EmptyState } from '@/components/common/EmptyState'
+import { HourlyChargeControl } from '@/components/common/HourlyChargeControl'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatCard } from '@/components/common/StatCard'
 import { StatusBadge } from '@/components/common/StatusBadge'
@@ -23,7 +24,7 @@ import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { formatNPR } from '@/lib/currency'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
-import { applyDiscount, applyTableHourlyCharge, removeTableHourlyCharge } from '@/services/orders'
+import { applyDiscount, removeTableHourlyCharge } from '@/services/orders'
 import { getSettings } from '@/services/settings'
 import { listTables } from '@/services/tables'
 import {
@@ -35,7 +36,6 @@ import {
   listInvoices,
   listPayments,
   listRefundsForPayments,
-  listTableHourlyRates,
   processRefund,
   recordPayment,
   updateDiscount,
@@ -48,78 +48,6 @@ const PAYMENT_METHODS = ['CASH', 'CARD', 'ESEWA', 'KHALTI', 'BANK_TRANSFER', 'OT
 // Radix's Select.Item forbids an empty-string value (it's reserved for "no selection"),
 // so "no discount" needs its own sentinel instead of "".
 const NO_DISCOUNT = 'none'
-
-function useTicker(intervalMs: number) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), intervalMs)
-    return () => clearInterval(id)
-  }, [intervalMs])
-  return now
-}
-
-function HourlyChargeControl({ orderId, occupiedAt, onDone }: { orderId: string; occupiedAt: string; onDone: () => void }) {
-  const restaurantId = useRestaurantId()
-  const now = useTicker(30000)
-  const [choice, setChoice] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-
-  const ratesQuery = useQuery({
-    queryKey: ['tableHourlyRates', restaurantId],
-    queryFn: () => listTableHourlyRates(restaurantId),
-  })
-  const rates = ratesQuery.data ?? []
-
-  const hoursElapsed = (now - new Date(occupiedAt).getTime()) / 3_600_000
-
-  async function handleApply() {
-    const rate = Number(choice)
-    if (!rate || rate <= 0) {
-      toast.error('Choose an hourly rate')
-      return
-    }
-    setSubmitting(true)
-    try {
-      await applyTableHourlyCharge(orderId, rate)
-      toast.success('Hourly charge applied')
-      onDone()
-    } catch (error) {
-      logClientError('BillingPage.handleApplyHourlyCharge', error)
-      toast.error(getErrorMessage(error, 'Could not apply hourly charge'))
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  if (rates.length === 0) {
-    return (
-      <span className="text-muted-foreground text-sm">
-        Occupied {hoursElapsed.toFixed(1)} hrs · no hourly rates configured yet (set them up in Settings)
-      </span>
-    )
-  }
-
-  return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="text-muted-foreground">Occupied {hoursElapsed.toFixed(1)} hrs ·</span>
-      <Select value={choice} onValueChange={setChoice}>
-        <SelectTrigger className="w-36">
-          <SelectValue placeholder="Rate" />
-        </SelectTrigger>
-        <SelectContent>
-          {rates.map((r) => (
-            <SelectItem key={r.id} value={String(r.rate)}>
-              {formatNPR(r.rate)}/hr
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Button variant="outline" size="sm" onClick={handleApply} disabled={submitting}>
-        Apply hourly charge
-      </Button>
-    </div>
-  )
-}
 
 function ToInvoiceTab() {
   const restaurantId = useRestaurantId()
@@ -464,7 +392,19 @@ function InvoiceDetailDialog({ invoiceId, trigger }: { invoiceId: string; trigge
                 <div className="flex flex-col gap-2">
                   <Label>Record payment — remaining {formatNPR(remaining)}</Label>
                   <div className="grid grid-cols-2 gap-2">
-                    <Input placeholder="Amount" type="number" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+                    <div className="flex gap-2">
+                      <Input
+                        placeholder="Amount"
+                        type="number"
+                        step="0.01"
+                        value={amount}
+                        onChange={(e) => setAmount(e.target.value)}
+                        className="flex-1"
+                      />
+                      <Button type="button" variant="outline" onClick={() => setAmount(remaining.toFixed(2))}>
+                        Full
+                      </Button>
+                    </div>
                     <Select value={method} onValueChange={(v) => setMethod(v as (typeof PAYMENT_METHODS)[number])}>
                       <SelectTrigger>
                         <SelectValue />

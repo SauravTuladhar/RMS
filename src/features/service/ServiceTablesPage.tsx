@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/common/EmptyState'
+import { HourlyChargeControl } from '@/components/common/HourlyChargeControl'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { useAuth } from '@/features/auth/useAuth'
@@ -37,10 +38,12 @@ import {
   createOrder,
   listActiveOrdersForTables,
   listOrderForTable,
+  removeTableHourlyCharge,
   requestBill,
   updateOrderItemStatus,
   type Order,
 } from '@/services/orders'
+import { getSettings } from '@/services/settings'
 import { closeTable, holdOrder, listTables, mergeTables, type RestaurantTable } from '@/services/tables'
 
 // Radix's Select.Item forbids an empty-string value (it's reserved for "no selection"),
@@ -548,6 +551,12 @@ function TableOrderDialog({
     queryFn: () => listOrderForTable(table.id),
     enabled: open,
   })
+  const settingsQuery = useQuery({
+    queryKey: ['settings', restaurantId],
+    queryFn: () => getSettings(restaurantId),
+    enabled: open,
+  })
+  const hourlyChargeEnabled = settingsQuery.data?.hourly_table_charge_enabled ?? false
   useEffect(() => {
     if (orderQuery.data) setDiscountChoice(orderQuery.data.discount_id)
   }, [orderQuery.data?.id, orderQuery.data?.discount_id])
@@ -605,6 +614,18 @@ function TableOrderDialog({
     } catch (error) {
       logClientError('ServiceTablesPage.handleRequestBill', error)
       toast.error(getErrorMessage(error, 'Could not request bill'))
+    }
+  }
+
+  async function handleRemoveHourlyCharge() {
+    if (!orderQuery.data) return
+    try {
+      await removeTableHourlyCharge(orderQuery.data.id)
+      toast.success('Hourly charge removed')
+      refresh()
+    } catch (error) {
+      logClientError('ServiceTablesPage.handleRemoveHourlyCharge', error)
+      toast.error(getErrorMessage(error, 'Could not remove hourly charge'))
     }
   }
 
@@ -700,6 +721,21 @@ function TableOrderDialog({
                   Apply
                 </Button>
               </div>
+            )}
+
+            {hourlyChargeEnabled && table.occupied_at && order.hourly_charge_amount != null && (
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">
+                  Table charge: {order.hourly_occupied_hours} hrs × {formatNPR(order.hourly_rate ?? 0)}/hr ={' '}
+                  {formatNPR(order.hourly_charge_amount)}
+                </span>
+                <Button variant="ghost" size="sm" onClick={handleRemoveHourlyCharge}>
+                  Remove
+                </Button>
+              </div>
+            )}
+            {hourlyChargeEnabled && table.occupied_at && order.hourly_charge_amount == null && (
+              <HourlyChargeControl orderId={order.id} occupiedAt={table.occupied_at} onDone={refresh} />
             )}
 
             <div className="flex gap-2">

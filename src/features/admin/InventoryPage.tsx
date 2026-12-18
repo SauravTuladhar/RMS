@@ -543,7 +543,7 @@ function RecipesTab() {
               </SelectContent>
             </Select>
             <Input placeholder="Qty required" type="number" step="0.01" value={newQuantity} onChange={(e) => setNewQuantity(e.target.value)} className="w-32" />
-            <Button variant="outline" size="sm" onClick={handleAdd}>
+            <Button variant="outline" onClick={handleAdd}>
               Add
             </Button>
           </div>

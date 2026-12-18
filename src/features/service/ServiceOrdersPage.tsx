@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/common/EmptyState'
+import { HourlyChargeControl } from '@/components/common/HourlyChargeControl'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { useAuth } from '@/features/auth/useAuth'
@@ -17,7 +18,8 @@ import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { formatNPR } from '@/lib/currency'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
-import { listActiveOrdersForWaiter, listHeldOrders, requestBill, updateOrderItemStatus } from '@/services/orders'
+import { listActiveOrdersForWaiter, listHeldOrders, removeTableHourlyCharge, requestBill, updateOrderItemStatus } from '@/services/orders'
+import { getSettings } from '@/services/settings'
 import { listTables, resumeHeldOrder, type RestaurantTable } from '@/services/tables'
 
 function ResumeHeldOrderDialog({
@@ -105,6 +107,7 @@ export function ServiceOrdersPage() {
     refetchInterval: 30000,
   })
   const tablesQuery = useQuery({ queryKey: ['tables', restaurantId], queryFn: () => listTables(restaurantId) })
+  const settingsQuery = useQuery({ queryKey: ['settings', restaurantId], queryFn: () => getSettings(restaurantId) })
 
   useRealtimeTable(['orders', 'order_items', 'order_batches'], restaurantId, [queryKey])
 
@@ -135,6 +138,17 @@ export function ServiceOrdersPage() {
     }
   }
 
+  async function handleRemoveHourlyCharge(orderId: string) {
+    try {
+      await removeTableHourlyCharge(orderId)
+      toast.success('Hourly charge removed')
+      refresh()
+    } catch (error) {
+      logClientError('ServiceOrdersPage.handleRemoveHourlyCharge', error)
+      toast.error(getErrorMessage(error, 'Could not remove hourly charge'))
+    }
+  }
+
   if (ordersQuery.isLoading) {
     return (
       <div className="flex flex-col gap-3">
@@ -152,7 +166,9 @@ export function ServiceOrdersPage() {
   const orders = ordersQuery.data ?? []
   const activeOrders = orders.filter((o) => !['COMPLETED', 'CANCELLED', 'WRITTEN_OFF'].includes(o.order_status))
   const heldOrders = heldOrdersQuery.data ?? []
-  const availableTables = (tablesQuery.data ?? []).filter((t) => t.status === 'AVAILABLE')
+  const tables = tablesQuery.data ?? []
+  const availableTables = tables.filter((t) => t.status === 'AVAILABLE')
+  const hourlyChargeEnabled = settingsQuery.data?.hourly_table_charge_enabled ?? false
 
   return (
     <div className="flex flex-col gap-4">
@@ -191,48 +207,65 @@ export function ServiceOrdersPage() {
         <EmptyState title="No active orders" description="Orders you create from Tables will show up here." />
       ) : (
         <div className="flex flex-col gap-3">
-          {activeOrders.map((order) => (
-            <Card key={order.id}>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-base">
-                    Order {order.order_number}
-                    {order.table_id && <span className="text-muted-foreground ml-2 text-sm font-normal">· table</span>}
-                  </CardTitle>
-                  <StatusBadge status={order.order_status} />
-                </div>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-3">
-                <div className="text-muted-foreground flex items-center justify-between text-sm">
-                  <span>{format(new Date(order.created_at), 'MMM d, h:mm a')} · {order.customer_name ?? 'Walk-in'}</span>
-                  <span className="font-medium text-foreground">{formatNPR(order.total_amount)}</span>
-                </div>
-                <div className="flex flex-col gap-2">
-                  {order.items.map((item) => (
-                    <div key={item.id} className="flex items-center justify-between gap-2 border-b pb-2 text-sm last:border-b-0">
-                      <span>
-                        {item.quantity}× {item.item_name}
-                        {item.variant_name ? ` (${item.variant_name})` : ''}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <StatusBadge status={item.status} />
-                        {item.status === 'READY' && (
-                          <Button size="sm" variant="outline" onClick={() => handleMarkServed(item.id)}>
-                            Mark served
-                          </Button>
-                        )}
+          {activeOrders.map((order) => {
+            const table = tables.find((t) => t.id === order.table_id)
+            return (
+              <Card key={order.id}>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-base">
+                      Order {order.order_number}
+                      {order.table_id && <span className="text-muted-foreground ml-2 text-sm font-normal">· table</span>}
+                    </CardTitle>
+                    <StatusBadge status={order.order_status} />
+                  </div>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-3">
+                  <div className="text-muted-foreground flex items-center justify-between text-sm">
+                    <span>{format(new Date(order.created_at), 'MMM d, h:mm a')} · {order.customer_name ?? 'Walk-in'}</span>
+                    <span className="font-medium text-foreground">{formatNPR(order.total_amount)}</span>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    {order.items.map((item) => (
+                      <div key={item.id} className="flex items-center justify-between gap-2 border-b pb-2 text-sm last:border-b-0">
+                        <span>
+                          {item.quantity}× {item.item_name}
+                          {item.variant_name ? ` (${item.variant_name})` : ''}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <StatusBadge status={item.status} />
+                          {item.status === 'READY' && (
+                            <Button size="sm" variant="outline" onClick={() => handleMarkServed(item.id)}>
+                              Mark served
+                            </Button>
+                          )}
+                        </div>
                       </div>
+                    ))}
+                  </div>
+                  {hourlyChargeEnabled && table?.occupied_at && order.hourly_charge_amount != null && (
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">
+                        Table charge: {order.hourly_occupied_hours} hrs × {formatNPR(order.hourly_rate ?? 0)}/hr ={' '}
+                        {formatNPR(order.hourly_charge_amount)}
+                      </span>
+                      <Button variant="ghost" size="sm" onClick={() => handleRemoveHourlyCharge(order.id)}>
+                        Remove
+                      </Button>
                     </div>
-                  ))}
-                </div>
-                {order.order_status !== 'BILL_REQUESTED' && (
-                  <Button variant="outline" onClick={() => handleRequestBill(order.id)}>
-                    Request bill
-                  </Button>
-                )}
-              </CardContent>
-            </Card>
-          ))}
+                  )}
+                  {hourlyChargeEnabled && table?.occupied_at && order.hourly_charge_amount == null && (
+                    <HourlyChargeControl orderId={order.id} occupiedAt={table.occupied_at} onDone={refresh} />
+                  )}
+                  {order.order_status !== 'BILL_REQUESTED' && (
+                    <Button variant="outline" onClick={() => handleRequestBill(order.id)}>
+                      Request bill
+                    </Button>
+                  )}
+                </CardContent>
+              </Card>
+            )
+          })}
         </div>
       )}
     </div>
