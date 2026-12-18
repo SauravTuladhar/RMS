@@ -17,11 +17,110 @@ import { PageHeader } from '@/components/common/PageHeader'
 import { useDateRangeFilter } from '@/hooks/useDateRangeFilter'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { supabase } from '@/integrations/supabase/client'
+import { formatNPR } from '@/lib/currency'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
 import { listAuditLogs } from '@/services/audit'
+import { createTableHourlyRate, deleteTableHourlyRate, listTableHourlyRates } from '@/services/billing'
 import { getRestaurant, getSettings, updateRestaurant, updateSettings } from '@/services/settings'
 import { listStaff } from '@/services/staff'
+
+function HourlyRatesCard() {
+  const restaurantId = useRestaurantId()
+  const queryClient = useQueryClient()
+  const [newRate, setNewRate] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  const ratesQuery = useQuery({
+    queryKey: ['tableHourlyRates', restaurantId],
+    queryFn: () => listTableHourlyRates(restaurantId),
+  })
+
+  function refresh() {
+    void queryClient.invalidateQueries({ queryKey: ['tableHourlyRates', restaurantId] })
+  }
+
+  async function handleAdd() {
+    const value = Number(newRate)
+    if (!value || value <= 0) {
+      toast.error('Enter a valid rate')
+      return
+    }
+    setSubmitting(true)
+    try {
+      await createTableHourlyRate(restaurantId, value)
+      setNewRate('')
+      toast.success('Rate added')
+      refresh()
+    } catch (error) {
+      logClientError('SettingsPage.handleAddHourlyRate', error)
+      toast.error(getErrorMessage(error, 'Could not add rate'))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleDelete(id: string) {
+    try {
+      await deleteTableHourlyRate(id)
+      toast.success('Rate removed')
+      refresh()
+    } catch (error) {
+      logClientError('SettingsPage.handleDeleteHourlyRate', error)
+      toast.error(getErrorMessage(error, 'Could not remove rate'))
+    }
+  }
+
+  const rates = ratesQuery.data ?? []
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Table hourly rates</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <p className="text-muted-foreground text-sm">
+          Preset per-hour rates staff can pick from when billing a table for time occupied. At least one rate must be
+          added here before staff can apply the charge on an order.
+        </p>
+        {ratesQuery.isLoading ? (
+          <Skeleton className="h-10" />
+        ) : rates.length === 0 ? (
+          <p className="text-muted-foreground text-sm">No preset rates yet.</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {rates.map((r) => (
+              <div key={r.id} className="flex items-center gap-2 rounded-md border px-2 py-1 text-sm">
+                <span>{formatNPR(r.rate)}/hr</span>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(r.id)}
+                  className="text-muted-foreground hover:text-destructive"
+                  aria-label={`Remove ${formatNPR(r.rate)}/hr`}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="flex gap-2">
+          <Input
+            type="number"
+            step="0.01"
+            placeholder="New rate"
+            value={newRate}
+            onChange={(e) => setNewRate(e.target.value)}
+            className="w-40"
+          />
+          <Button variant="outline" size="sm" onClick={handleAdd} disabled={submitting}>
+            Add rate
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
 
 function AuditLogTab() {
   const restaurantId = useRestaurantId()
@@ -93,6 +192,7 @@ export function AdminSettingsPage() {
     service_charge_percent: string
     invoice_prefix: string
     low_stock_notifications_enabled: boolean
+    hourly_table_charge_enabled: boolean
   } | null>(null)
   const [savingRestaurant, setSavingRestaurant] = useState(false)
   const [savingSettings, setSavingSettings] = useState(false)
@@ -115,6 +215,7 @@ export function AdminSettingsPage() {
       service_charge_percent: String(settingsQuery.data.service_charge_percent),
       invoice_prefix: settingsQuery.data.invoice_prefix,
       low_stock_notifications_enabled: settingsQuery.data.low_stock_notifications_enabled,
+      hourly_table_charge_enabled: settingsQuery.data.hourly_table_charge_enabled,
     })
   }
 
@@ -170,6 +271,7 @@ export function AdminSettingsPage() {
         service_charge_percent: Number(settingsForm.service_charge_percent) || 0,
         invoice_prefix: settingsForm.invoice_prefix.trim() || 'INV',
         low_stock_notifications_enabled: settingsForm.low_stock_notifications_enabled,
+        hourly_table_charge_enabled: settingsForm.hourly_table_charge_enabled,
       })
       toast.success('Settings updated')
       void queryClient.invalidateQueries({ queryKey: ['settings', restaurantId] })
@@ -310,12 +412,21 @@ export function AdminSettingsPage() {
                       onCheckedChange={(v) => setSettingsForm({ ...settingsForm, low_stock_notifications_enabled: v })}
                     />
                   </div>
+                  <div className="flex items-center justify-between">
+                    <Label>Table hourly charge</Label>
+                    <Switch
+                      checked={settingsForm.hourly_table_charge_enabled}
+                      onCheckedChange={(v) => setSettingsForm({ ...settingsForm, hourly_table_charge_enabled: v })}
+                    />
+                  </div>
                   <Button onClick={handleSaveSettings} disabled={savingSettings} className="w-fit">
                     {savingSettings ? 'Saving…' : 'Save settings'}
                   </Button>
                 </CardContent>
               </Card>
             )}
+
+            <HourlyRatesCard />
           </div>
         </TabsContent>
         <TabsContent value="audit">

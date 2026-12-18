@@ -9,9 +9,10 @@ multi-step workflows, defined across
 FRONTDESK billing/inventory access), `0016` (rate limiting), `0017` (client error
 logging), `0022_hotel_rooms_and_bookings.sql` (the hotel/room-booking RPCs below),
 `0028` (discount authorization), `0030` (scheduled hold-expiry sweep — not a client
-RPC, see [Scheduled jobs](#scheduled-jobs) below), `0032` (public menu RPC), and
+RPC, see [Scheduled jobs](#scheduled-jobs) below), `0032` (public menu RPC),
 `0033_customers.sql`/`0034_customer_visit_linking.sql` (the customer-loyalty RPCs
-below)
+below), and `0036_table_hourly_charge.sql` (the per-hour table occupancy charge
+RPCs below; also redefines `recompute_order_totals`/`generate_invoice` body-only)
 (`0011`/`0014` reconcile the `FRONTDESK` role into several of these but
 introduce no new RPC — see
 [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md#what-changed-after-0013); `0023` renamed
@@ -56,6 +57,27 @@ role check inside, not just RLS):
   check.
 - `close_table` — SERVICE/RESTRODESK/ADMIN. Resets a table with no unsettled
   orders back to `AVAILABLE`.
+- `apply_table_hourly_charge(p_order_id, p_hourly_rate)` — SERVICE/RESTRODESK/ADMIN,
+  added `0036`. Prices a per-hour table occupancy charge off the order's table's
+  `occupied_at` timestamp (exact fractional hours since the table became
+  `OCCUPIED`) × `p_hourly_rate`, and stores the result on `orders.hourly_rate`/
+  `hourly_occupied_hours`/`hourly_charge_amount`. Raises if: the order doesn't
+  exist; the caller isn't authorized; `restaurant_settings.hourly_table_charge_enabled`
+  is `false`; the order has no `table_id` (non-dine-in); the table's `occupied_at`
+  is `null` (not currently tracked as occupied); an invoice already exists for the
+  order; the order is `COMPLETED`/`CANCELLED` (note: **not** blocked at
+  `BILL_REQUESTED`, unlike `apply_order_discount` — this is normally applied right
+  when the bill is requested); or `p_hourly_rate <= 0`. Calls
+  `recompute_order_totals` afterward, which folds `hourly_charge_amount` into the
+  order's taxable base (alongside the item subtotal) before computing service
+  charge/tax/total — see [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md#per-hour-table-occupancy-charge-0036_table_hourly_chargesql).
+- `remove_table_hourly_charge(p_order_id)` — SERVICE/RESTRODESK/ADMIN, added
+  `0036`. Clears a previously applied hourly charge (sets `hourly_rate`/
+  `hourly_occupied_hours`/`hourly_charge_amount` back to `null`) and recomputes
+  totals. Same authorization/invoice-exists/terminal-status guards as
+  `apply_table_hourly_charge`, but doesn't require the feature to still be
+  enabled or the table to still be occupied — clearing a charge must always be
+  possible.
 - `hold_order_and_release_table` / `resume_held_order` — SERVICE/RESTRODESK/ADMIN.
   Customer steps out before paying; the table is freed immediately and the order
   resumes (optionally on a different table) later.
@@ -68,7 +90,11 @@ role check inside, not just RLS):
 - `generate_invoice` / `record_payment` / `process_refund` / `record_purchase` —
   **ADMIN/RESTRODESK** as of `0015` (RESTRODESK handles cashier/billing duties
   day to day); still no SERVICE/CHEF access. Since `0034`, `record_payment` also
-  credits the paid order's linked customer's `total_spent` if one is set.
+  credits the paid order's linked customer's `total_spent` if one is set. Since
+  `0036`, `generate_invoice` also copies the order's `hourly_rate`/
+  `hourly_occupied_hours`/`hourly_charge_amount` into matching `..._snapshot`
+  columns on the invoice (same body-only change pattern as the `0034` customer
+  one — no signature change, every other column/behavior identical).
 - `regenerate_table_qr_token` — **ADMIN only.** Rotates a table's QR
   "credential"; the old printed code stops working immediately.
 - `approve_customer_order_request` / `reject_customer_order_request` —

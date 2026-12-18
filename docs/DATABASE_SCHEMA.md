@@ -1,6 +1,6 @@
 # Database Schema
 
-Source of truth: `supabase/migrations/0001` through `0035`. This document is a
+Source of truth: `supabase/migrations/0001` through `0036`. This document is a
 table-by-table reference generated from those migrations; if the two ever disagree,
 the SQL wins.
 
@@ -108,6 +108,22 @@ the SQL wins.
   below for the exact signature (the parameter order isn't simply
   "append `p_signup_code` at the end" — see the note there).
 
+### What changed after `0035`
+
+- **`0036_table_hourly_charge.sql`** — an opt-in per-hour table occupancy
+  charge: `restaurant_settings.hourly_table_charge_enabled` (default `false`),
+  a new admin-managed preset list `table_hourly_rates`, `restaurant_tables.occupied_at`
+  (stamped/cleared by a new `set_table_occupied_at` trigger on *every*
+  status-changing update, not just one specific RPC), three new nullable
+  columns on `orders` (`hourly_rate`, `hourly_occupied_hours`,
+  `hourly_charge_amount`) and three matching frozen snapshot columns on
+  `invoices`, and two new RPCs, `apply_table_hourly_charge`/
+  `remove_table_hourly_charge` — see the dedicated
+  [Per-hour table occupancy charge](#per-hour-table-occupancy-charge-0036_table_hourly_chargesql)
+  section below. `recompute_order_totals` and `generate_invoice` are both
+  redefined (body-only, no signature change) to fold the charge into the
+  taxable base / snapshot it onto the invoice, respectively.
+
 ### Current authoritative definition of each repeatedly-redefined RPC
 
 Several RPCs have been through more than one `create or replace function` across the
@@ -122,7 +138,9 @@ right now" from git history each time, here's where each one currently stands:
 | `apply_order_discount` | `0028` (restricts to RESTRODESK/ADMIN, enforces `requires_authorization`) |
 | `hold_order_and_release_table` | `0029` (resets `held_expiry_notified` on (re-)hold) |
 | `recompute_order_status` | `0010` |
-| `generate_invoice`, `process_refund` | `0015` (adds FRONTDESK) |
+| `recompute_order_totals` | `0036` (folds `hourly_charge_amount` into the taxable base; `subtotal` itself still means items-only) |
+| `generate_invoice` | `0036` (adds the three `hourly_*_snapshot` columns to the insert; role check and every other behavior unchanged since `0015`) |
+| `process_refund` | `0015` (adds FRONTDESK) |
 | `record_payment` | `0034` (credits the order's linked customer via `add_customer_spend`; FRONTDESK/RESTRODESK access from `0015` unchanged) |
 | `record_purchase` | `0015` (adds FRONTDESK) |
 | `resolve_table_by_qr`, `get_customer_order_request_status` | `0016` (adds rate limiting) |
@@ -135,7 +153,8 @@ right now" from git history each time, here's where each one currently stands:
 | `get_public_menu` | `0032` — new |
 | `notify_expired_holds` | `0030` — new, run by `pg_cron` every 5 minutes, never called by the client |
 | `upsert_customer_visit`, `add_customer_spend`, `link_order_to_customer` | `0033` — new; the first two are internal helpers with no client grant (same style as `write_audit_log`/`recompute_order_totals`) |
-| `is_active_staff`, `current_restaurant_id`, `current_role`, `set_updated_at`, `write_audit_log`, `insert_priced_order_items`, `recompute_order_totals` | `0008`/`0009`/`0004`/`0005` — defined once, never redefined |
+| `is_active_staff`, `current_restaurant_id`, `current_role`, `set_updated_at`, `write_audit_log`, `insert_priced_order_items` | `0008`/`0009`/`0004`/`0005` — defined once, never redefined |
+| `apply_table_hourly_charge`, `remove_table_hourly_charge`, `set_table_occupied_at` | `0036` — new |
 
 All tables use `uuid` primary keys (`gen_random_uuid()`), `NUMERIC` for every monetary
 column, and `created_at`/`updated_at timestamptz` columns kept current by the shared
@@ -192,6 +211,10 @@ route namespace (with `/waiter/*` and `/frontdesk/*` kept as redirects) — see
 - **restaurant_settings** — one row per restaurant. `tax_percent` / `service_charge_percent`
   are configured here, never hardcoded in application code. `next_order_sequence` /
   `next_invoice_sequence` back the sequential numbering used by the order/invoice RPCs.
+  `hourly_table_charge_enabled` (`boolean`, default `false`, added `0036`) gates the
+  per-hour table occupancy charge feature — see
+  [Per-hour table occupancy charge](#per-hour-table-occupancy-charge-0036_table_hourly_chargesql)
+  below.
 
 ## Signup access control (`0035_signup_access_code.sql`)
 
@@ -221,7 +244,11 @@ route namespace (with `/waiter/*` and `/frontdesk/*` kept as redirects) — see
   16-byte hex string) is the table's "credential" for QR self-ordering — the public
   ordering URL is `/order/{table_id}/{qr_token}`. Rotating it (Admin's "Regenerate"
   button, backed by `regenerate_table_qr_token()`) immediately invalidates any
-  previously printed code for that table.
+  previously printed code for that table. `occupied_at` (nullable `timestamptz`,
+  added `0036`) is stamped/cleared by the `set_table_occupied_at` trigger on every
+  `status`-changing update — see
+  [Per-hour table occupancy charge](#per-hour-table-occupancy-charge-0036_table_hourly_chargesql)
+  below.
 - **menu_categories** — `(restaurant_id, name)` unique; `display_order` controls the
   waiter-facing menu order.
 - **menu_items** — `base_price` is the default price when an item has no variant.
@@ -241,6 +268,10 @@ route namespace (with `/waiter/*` and `/frontdesk/*` kept as redirects) — see
   `customer_id` (nullable FK → `customers`, `on delete set null`, added `0033`) links
   the order to a returning-customer profile when a phone number was captured — see
   [Customer loyalty / repeat visits](#customer-loyalty--repeat-visits-0033_customerssql-0034_customer_visit_linkingsql).
+  `hourly_rate` / `hourly_occupied_hours` / `hourly_charge_amount` (all nullable,
+  added `0036`) hold the per-hour table occupancy charge, if one was applied — see
+  [Per-hour table occupancy charge](#per-hour-table-occupancy-charge-0036_table_hourly_chargesql)
+  below.
 - **order_batches** — one row per "kitchen ticket". The first batch is created with the
   order; adding more items later (spec's "order batching" feature) creates a new batch
   instead of resending earlier items.
@@ -262,7 +293,11 @@ row check.
 - **invoices** — one per order (`order_id` unique). All monetary fields plus
   `tax_percent_snapshot` / `service_charge_percent_snapshot` are frozen at generation
   time, so a later edit to `restaurant_settings` or a menu price never changes a
-  historical invoice.
+  historical invoice. `hourly_rate_snapshot` / `hourly_occupied_hours_snapshot` /
+  `hourly_charge_amount_snapshot` (all nullable, added `0036`) freeze the order's
+  per-hour table occupancy charge the same way — see
+  [Per-hour table occupancy charge](#per-hour-table-occupancy-charge-0036_table_hourly_chargesql)
+  below.
 - **invoice_items** — the line-item snapshot backing an invoice, copied from
   `order_items` at generation time.
 - **payments** — supports partial and split payments: multiple rows per invoice.
@@ -416,6 +451,53 @@ discount by hand exactly as before.
   → `customers`, `on delete set null`), `customer_order_requests.customer_phone`
   (plain text, not yet linked to a customer — see `approve_customer_order_request`
   above for why).
+
+## Per-hour table occupancy charge (`0036_table_hourly_charge.sql`)
+
+An opt-in feature, off by default, that lets staff add a time-based charge to a
+dine-in order based on how long its table has been `OCCUPIED`, priced off an
+admin-managed list of preset rates.
+
+- **restaurant_settings.hourly_table_charge_enabled** — `boolean not null
+  default false`. Must be `true` before `apply_table_hourly_charge` will add a
+  charge to any order in that restaurant.
+- **table_hourly_rates** — one row per `(restaurant_id, rate)` preset (e.g.
+  `100.00`, `150.00`); `rate numeric(10, 2)` must be `> 0`. Purely a UI
+  convenience list for staff to pick from — `apply_table_hourly_charge` itself
+  accepts any positive `p_hourly_rate`, it doesn't validate the value against
+  this table. ADMIN manages the list (insert/delete; no update — remove and
+  re-add instead); SERVICE/RESTRODESK/ADMIN can read it to price a charge at
+  billing time. See [RLS_POLICIES.md](./RLS_POLICIES.md).
+- **restaurant_tables.occupied_at** — nullable `timestamptz`, stamped the
+  instant a table's `status` transitions *into* `OCCUPIED` and cleared the
+  instant it transitions to anything else, by a new `BEFORE UPDATE` trigger,
+  `set_table_occupied_at` (a fresh trigger function, not a reuse of
+  `set_updated_at`). This fires on **every** status-changing update to
+  `restaurant_tables` — regardless of which RPC (`create_order_with_items`,
+  `resume_held_order`, `merge_tables`, `transfer_order_table`, a raw ADMIN
+  table correction, ...) performs it — so occupancy tracking can never drift
+  out of sync with `status` the way logic duplicated inside just one RPC
+  could.
+- **orders.hourly_rate** / **hourly_occupied_hours** / **hourly_charge_amount**
+  — all nullable, populated together by `apply_table_hourly_charge` and
+  cleared together by `remove_table_hourly_charge`. `hourly_occupied_hours` is
+  exact fractional hours (`extract(epoch from (now() - occupied_at)) /
+  3600.0`, rounded to 2 decimal places); `hourly_charge_amount` is `rate ×
+  hours`, also rounded to 2 decimal places.
+- **`apply_table_hourly_charge(p_order_id, p_hourly_rate)`** / **`remove_table_hourly_charge(p_order_id)`**
+  — SERVICE/RESTRODESK/ADMIN. See
+  [API_DOCUMENTATION.md](./API_DOCUMENTATION.md) for the full parameter/error
+  list.
+- **`recompute_order_totals`** — redefined to add `coalesce(orders.hourly_charge_amount,
+  0)` into a new `v_taxable_base` (`subtotal + hourly_charge_amount`), then
+  compute `service_charge`/`tax_amount`/`total_amount` off that base instead
+  of off `subtotal` alone. `orders.subtotal` itself is **not** redefined — it
+  still means items-only, matching every other reader of that column (reports,
+  the invoice snapshot, etc.).
+- **invoices.hourly_rate_snapshot** / **hourly_occupied_hours_snapshot** /
+  **hourly_charge_amount_snapshot** — nullable, frozen copies of the order's
+  three hourly columns at invoice-generation time, same immutable-snapshot
+  treatment `generate_invoice` already gives every other monetary field.
 
 See [RLS_POLICIES.md](./RLS_POLICIES.md) for who can read/write each table, and
 [DATABASE_SETUP.md](./DATABASE_SETUP.md) for how to stand this schema up on a real

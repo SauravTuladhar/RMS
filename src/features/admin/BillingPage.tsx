@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { Receipt as ReceiptIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -23,7 +23,9 @@ import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { formatNPR } from '@/lib/currency'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
-import { applyDiscount } from '@/services/orders'
+import { applyDiscount, applyTableHourlyCharge, removeTableHourlyCharge } from '@/services/orders'
+import { getSettings } from '@/services/settings'
+import { listTables } from '@/services/tables'
 import {
   createDiscount,
   generateInvoice,
@@ -33,6 +35,7 @@ import {
   listInvoices,
   listPayments,
   listRefundsForPayments,
+  listTableHourlyRates,
   processRefund,
   recordPayment,
   updateDiscount,
@@ -45,6 +48,78 @@ const PAYMENT_METHODS = ['CASH', 'CARD', 'ESEWA', 'KHALTI', 'BANK_TRANSFER', 'OT
 // Radix's Select.Item forbids an empty-string value (it's reserved for "no selection"),
 // so "no discount" needs its own sentinel instead of "".
 const NO_DISCOUNT = 'none'
+
+function useTicker(intervalMs: number) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), intervalMs)
+    return () => clearInterval(id)
+  }, [intervalMs])
+  return now
+}
+
+function HourlyChargeControl({ orderId, occupiedAt, onDone }: { orderId: string; occupiedAt: string; onDone: () => void }) {
+  const restaurantId = useRestaurantId()
+  const now = useTicker(30000)
+  const [choice, setChoice] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  const ratesQuery = useQuery({
+    queryKey: ['tableHourlyRates', restaurantId],
+    queryFn: () => listTableHourlyRates(restaurantId),
+  })
+  const rates = ratesQuery.data ?? []
+
+  const hoursElapsed = (now - new Date(occupiedAt).getTime()) / 3_600_000
+
+  async function handleApply() {
+    const rate = Number(choice)
+    if (!rate || rate <= 0) {
+      toast.error('Choose an hourly rate')
+      return
+    }
+    setSubmitting(true)
+    try {
+      await applyTableHourlyCharge(orderId, rate)
+      toast.success('Hourly charge applied')
+      onDone()
+    } catch (error) {
+      logClientError('BillingPage.handleApplyHourlyCharge', error)
+      toast.error(getErrorMessage(error, 'Could not apply hourly charge'))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  if (rates.length === 0) {
+    return (
+      <span className="text-muted-foreground text-sm">
+        Occupied {hoursElapsed.toFixed(1)} hrs · no hourly rates configured yet (set them up in Settings)
+      </span>
+    )
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-muted-foreground">Occupied {hoursElapsed.toFixed(1)} hrs ·</span>
+      <Select value={choice} onValueChange={setChoice}>
+        <SelectTrigger className="w-36">
+          <SelectValue placeholder="Rate" />
+        </SelectTrigger>
+        <SelectContent>
+          {rates.map((r) => (
+            <SelectItem key={r.id} value={String(r.rate)}>
+              {formatNPR(r.rate)}/hr
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Button variant="outline" size="sm" onClick={handleApply} disabled={submitting}>
+        Apply hourly charge
+      </Button>
+    </div>
+  )
+}
 
 function ToInvoiceTab() {
   const restaurantId = useRestaurantId()
@@ -59,10 +134,23 @@ function ToInvoiceTab() {
     queryKey: ['discounts', restaurantId],
     queryFn: () => listDiscounts(restaurantId),
   })
+  const settingsQuery = useQuery({ queryKey: ['settings', restaurantId], queryFn: () => getSettings(restaurantId) })
+  const tablesQuery = useQuery({ queryKey: ['tables', restaurantId], queryFn: () => listTables(restaurantId) })
 
   function refresh() {
     void queryClient.invalidateQueries({ queryKey: ['billableOrders', restaurantId] })
     void queryClient.invalidateQueries({ queryKey: ['invoices', restaurantId] })
+  }
+
+  async function handleRemoveHourlyCharge(orderId: string) {
+    try {
+      await removeTableHourlyCharge(orderId)
+      toast.success('Hourly charge removed')
+      refresh()
+    } catch (error) {
+      logClientError('BillingPage.handleRemoveHourlyCharge', error)
+      toast.error(getErrorMessage(error, 'Could not remove hourly charge'))
+    }
   }
 
   async function handleApplyDiscount(orderId: string) {
@@ -95,6 +183,8 @@ function ToInvoiceTab() {
 
   const orders = ordersQuery.data ?? []
   const discounts = (discountsQuery.data ?? []).filter((d) => d.is_active)
+  const tableById = new Map((tablesQuery.data ?? []).map((t) => [t.id, t]))
+  const hourlyChargeEnabled = settingsQuery.data?.hourly_table_charge_enabled ?? false
 
   if (orders.length === 0) {
     return <EmptyState title="Nothing to invoice" description="Orders that are served or ready for billing will show up here." />
@@ -102,45 +192,64 @@ function ToInvoiceTab() {
 
   return (
     <div className="flex flex-col gap-3">
-      {orders.map((order) => (
-        <Card key={order.id}>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-base">Order {order.order_number}</CardTitle>
-              <StatusBadge status={order.order_status} />
-            </div>
-          </CardHeader>
-          <CardContent className="flex flex-wrap items-center justify-between gap-3">
-            <div className="text-muted-foreground text-sm">
-              {order.customer_name ?? 'Walk-in'} · {formatNPR(order.total_amount)}
-            </div>
-            <div className="flex items-center gap-2">
-              <Select
-                value={discountChoice[order.id] ?? order.discount_id ?? NO_DISCOUNT}
-                onValueChange={(v) => setDiscountChoice((prev) => ({ ...prev, [order.id]: v }))}
-              >
-                <SelectTrigger className="w-40">
-                  <SelectValue placeholder="No discount" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NO_DISCOUNT}>No discount</SelectItem>
-                  {discounts.map((d) => (
-                    <SelectItem key={d.id} value={d.id}>
-                      {d.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button variant="outline" size="sm" onClick={() => handleApplyDiscount(order.id)}>
-                Apply
-              </Button>
-              <Button size="sm" onClick={() => handleGenerateInvoice(order.id)}>
-                Generate invoice
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      ))}
+      {orders.map((order) => {
+        const table = order.table_id ? tableById.get(order.table_id) : undefined
+        return (
+          <Card key={order.id}>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base">Order {order.order_number}</CardTitle>
+                <StatusBadge status={order.order_status} />
+              </div>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="text-muted-foreground text-sm">
+                  {order.customer_name ?? 'Walk-in'} · {formatNPR(order.total_amount)}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Select
+                    value={discountChoice[order.id] ?? order.discount_id ?? NO_DISCOUNT}
+                    onValueChange={(v) => setDiscountChoice((prev) => ({ ...prev, [order.id]: v }))}
+                  >
+                    <SelectTrigger className="w-40">
+                      <SelectValue placeholder="No discount" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NO_DISCOUNT}>No discount</SelectItem>
+                      {discounts.map((d) => (
+                        <SelectItem key={d.id} value={d.id}>
+                          {d.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button variant="outline" size="sm" onClick={() => handleApplyDiscount(order.id)}>
+                    Apply
+                  </Button>
+                  <Button size="sm" onClick={() => handleGenerateInvoice(order.id)}>
+                    Generate invoice
+                  </Button>
+                </div>
+              </div>
+              {hourlyChargeEnabled && table?.occupied_at && order.hourly_charge_amount != null && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">
+                  <span>
+                    Table charge: {order.hourly_occupied_hours} hrs × {formatNPR(order.hourly_rate ?? 0)}/hr ={' '}
+                    {formatNPR(order.hourly_charge_amount)}
+                  </span>
+                  <Button variant="ghost" size="sm" onClick={() => handleRemoveHourlyCharge(order.id)}>
+                    Remove
+                  </Button>
+                </div>
+              )}
+              {hourlyChargeEnabled && table?.occupied_at && order.hourly_charge_amount == null && (
+                <HourlyChargeControl orderId={order.id} occupiedAt={table.occupied_at} onDone={refresh} />
+              )}
+            </CardContent>
+          </Card>
+        )
+      })}
     </div>
   )
 }
@@ -297,6 +406,15 @@ function InvoiceDetailDialog({ invoiceId, trigger }: { invoiceId: string; trigge
                 <span>Subtotal</span>
                 <span>{formatNPR(detailQuery.data.invoice.subtotal)}</span>
               </div>
+              {detailQuery.data.invoice.hourly_charge_amount_snapshot != null && (
+                <div className="flex justify-between">
+                  <span>
+                    Table hourly charge ({detailQuery.data.invoice.hourly_occupied_hours_snapshot} hrs ×{' '}
+                    {formatNPR(detailQuery.data.invoice.hourly_rate_snapshot ?? 0)}/hr)
+                  </span>
+                  <span>{formatNPR(detailQuery.data.invoice.hourly_charge_amount_snapshot)}</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span>Discount</span>
                 <span>-{formatNPR(detailQuery.data.invoice.discount_amount)}</span>

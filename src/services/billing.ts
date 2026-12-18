@@ -8,6 +8,7 @@ export type Payment = Database['public']['Tables']['payments']['Row']
 export type PaymentRefund = Database['public']['Tables']['payment_refunds']['Row']
 export type Discount = Database['public']['Tables']['discounts']['Row']
 type DiscountInsert = Database['public']['Tables']['discounts']['Insert']
+export type TableHourlyRate = Database['public']['Tables']['table_hourly_rates']['Row']
 
 const BILLABLE_STATUSES: Order['order_status'][] = ['BILL_REQUESTED', 'SERVED', 'READY']
 
@@ -135,5 +136,25 @@ export async function createDiscount(input: DiscountInsert) {
 
 export async function updateDiscount(id: string, patch: Partial<DiscountInsert>) {
   const { error } = await supabase.from('discounts').update(patch).eq('id', id)
+  if (error) throw error
+}
+
+export async function listTableHourlyRates(restaurantId: string) {
+  const { data, error } = await supabase
+    .from('table_hourly_rates')
+    .select('*')
+    .eq('restaurant_id', restaurantId)
+    .order('rate')
+  if (error) throw error
+  return data
+}
+
+export async function createTableHourlyRate(restaurantId: string, rate: number) {
+  const { error } = await supabase.from('table_hourly_rates').insert({ restaurant_id: restaurantId, rate })
+  if (error) throw error
+}
+
+export async function deleteTableHourlyRate(id: string) {
+  const { error } = await supabase.from('table_hourly_rates').delete().eq('id', id)
   if (error) throw error
 }

@@ -29,6 +29,7 @@ restaurants
   │    └─ room_bookings         ── customer_id → customers (nullable, added 0033)
   │         └─ room_booking_payments
   └─ customers                  (loyalty module, added 0033 — see below)
+  └─ table_hourly_rates         (hourly table charge presets, added 0036 — see below)
 ```
 
 `rpc_rate_limits` (added `0016`) isn't shown above since it has no `restaurant_id` at
@@ -58,6 +59,11 @@ restaurant_tables (AVAILABLE or RESERVED — seating an arriving guest at a
         │  request_bill()
         ▼
      orders (BILL_REQUESTED) ── restaurant_tables (BILL_REQUESTED)
+        │  apply_table_hourly_charge() / remove_table_hourly_charge()
+        │  (optional, since 0036 — priced off restaurant_tables.occupied_at;
+        │   not blocked at BILL_REQUESTED, unlike apply_order_discount)
+        ▼
+     orders.hourly_charge_amount ── folded into the taxable base by recompute_order_totals()
         │  generate_invoice()
         ▼
      invoices (UNPAID) ──1:N──► invoice_items (frozen price snapshot)
@@ -159,6 +165,14 @@ Key relationships enforced by foreign keys + constraints, not just application l
 - `orders.table_id → restaurant_tables.id`, but only for `DINE_IN` orders
   (`check (order_type = 'DINE_IN' or table_id is null)`).
 - `orders.customer_id → customers.id` (`on delete set null`, added `0033`).
+- `table_hourly_rates.restaurant_id → restaurants.id` (`on delete cascade`,
+  added `0036`) — see
+  [Per-hour table occupancy charge](#per-hour-table-occupancy-charge) below.
+  `orders.table_id` (already listed above) is what `apply_table_hourly_charge`
+  reads `restaurant_tables.occupied_at` through; there is no direct FK from
+  `orders` to `table_hourly_rates` — the chosen rate is copied onto
+  `orders.hourly_rate` as a plain value, not a foreign key, so deleting a
+  preset later never touches an order that already used it.
 - `order_items.order_batch_id → order_batches.id → order_items.order_id`'s own
   `order_id` — an item is always traceable to exactly one batch and one order; both
   also carry the order's `restaurant_id` directly (denormalized, trigger-filled).
@@ -190,6 +204,40 @@ for the full write path (`upsert_customer_visit`/`add_customer_spend`, and which
 the lifecycles above call them) and
 [RLS_POLICIES.md](./RLS_POLICIES.md#customer-loyalty-customers) for who can read/write
 the table directly versus through those `SECURITY DEFINER` functions.
+
+## Per-hour table occupancy charge
+
+`table_hourly_rates` (added `0036_table_hourly_charge.sql`) is a simple
+one-to-many preset list hanging off `restaurants`, with no further relationships
+of its own:
+
+```
+restaurants
+  └─ table_hourly_rates (rate presets, ADMIN-managed)
+
+restaurant_tables.occupied_at (stamped/cleared by set_table_occupied_at trigger)
+        │  apply_table_hourly_charge(order_id, rate)
+        ▼
+orders.hourly_rate / hourly_occupied_hours / hourly_charge_amount
+        │  recompute_order_totals() folds hourly_charge_amount into the taxable base
+        │  generate_invoice()
+        ▼
+invoices.hourly_rate_snapshot / hourly_occupied_hours_snapshot / hourly_charge_amount_snapshot
+```
+
+`p_hourly_rate` passed to `apply_table_hourly_charge` is **not** validated
+against `table_hourly_rates` — the preset table exists only so a staff UI has
+something to list, not as a server-side whitelist. There is accordingly no FK
+from `orders` to `table_hourly_rates`; the rate is copied onto
+`orders.hourly_rate` as a plain numeric value, so deleting or changing a preset
+later never retroactively affects an order (or, downstream, an invoice) that
+already applied one — the same "frozen snapshot" principle used everywhere
+else in this schema (see
+[Menu pricing vs. historical invoices](#menu-pricing-vs-historical-invoices)
+below). See
+[DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md#per-hour-table-occupancy-charge-0036_table_hourly_chargesql)
+and [RLS_POLICIES.md](./RLS_POLICIES.md#per-hour-table-occupancy-charge-table_hourly_rates)
+for the table shape and policies.
 
 ## Menu pricing vs. historical invoices
 

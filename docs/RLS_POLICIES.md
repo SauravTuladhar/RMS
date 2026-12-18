@@ -19,8 +19,11 @@ an RPC-level check, not a `discounts_select`/`discounts_write` policy change), `
 (`get_public_menu`, a second anon-read path onto menu data alongside the direct
 `anon` SELECT policies from `0013`), `0033`/`0034` (the `customers` table and
 its RLS — see [the customer loyalty section](#customer-loyalty-customers) below),
-and `0035` (the `signup_codes` table — see
-[the signup access control section](#signup-access-control-signup_codes) below).
+`0035` (the `signup_codes` table — see
+[the signup access control section](#signup-access-control-signup_codes) below),
+and `0036` (the `table_hourly_rates` table — see
+[the per-hour table occupancy charge section](#per-hour-table-occupancy-charge-table_hourly_rates)
+below).
 This document explains the *why* behind each policy group — see
 [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md#what-changed-after-0013) for what each of
 those later migrations actually changed. **Role names below are the current,
@@ -74,8 +77,9 @@ change — price, quantity, name, and which order/batch it belongs to cannot.
 |---|---|---|
 | `restaurants` | any active staff of that restaurant | ADMIN update only; created via `create_restaurant_and_admin()` RPC (formerly `create_restaurant_and_owner()`, pre-`0025`), never a raw insert |
 | `profiles` | self, or ADMIN of the same restaurant (RESTRODESK also gets a same-restaurant SELECT, added `0019`) | self may update own non-sensitive fields; only ADMIN may change `role`/`restaurant_id`/`is_active` (enforced by the `profiles_prevent_privilege_escalation` trigger, which blocks even a self-update of those columns) |
-| `restaurant_settings` | any active staff (service cart needs the tax %) | ADMIN only |
-| `restaurant_tables` | any active staff; `anon` may read via `resolve_table_by_qr()`'s own token check (not RLS) | ADMIN direct (incl. table setup — create/edit/archive — which SERVICE/RESTRODESK never get); SERVICE/RESTRODESK change status only via the order RPCs (`create_order_with_items`, `close_table`, `hold_order_and_release_table`, `resume_held_order`, `merge_tables`, `transfer_order_table`) |
+| `restaurant_settings` | any active staff (service cart needs the tax %, and since `0036` the `hourly_table_charge_enabled` flag) | ADMIN only |
+| `restaurant_tables` | any active staff; `anon` may read via `resolve_table_by_qr()`'s own token check (not RLS) | ADMIN direct (incl. table setup — create/edit/archive — which SERVICE/RESTRODESK never get); SERVICE/RESTRODESK change status only via the order RPCs (`create_order_with_items`, `close_table`, `hold_order_and_release_table`, `resume_held_order`, `merge_tables`, `transfer_order_table`). `occupied_at` (added `0036`) is maintained only by the `set_table_occupied_at` trigger, never written directly by any RPC or policy |
+| `table_hourly_rates` | SERVICE/RESTRODESK/ADMIN (`table_hourly_rates_select`, added `0036` — staff need to read presets at billing time) | ADMIN only (`table_hourly_rates_write`, insert/delete — no update needed, since the preset's `rate` is its own identity) |
 | `menu_categories` / `menu_items` / `menu_item_variants` / `menu_item_addons` | any active staff; **also `anon`**, restricted to `is_active`/`is_available`/not-archived rows (added `0013`, for the QR self-order menu — see below) | ADMIN only — service staff/chefs/restrodesk can never touch prices, confirming spec section 18 |
 | `orders` / `order_batches` / `order_items` | any active staff (restaurant-wide, for kitchen/floor coverage) | ADMIN direct; SERVICE/RESTRODESK/CHEF via RPCs only (see above). `force_close_order` (manager write-off) stays ADMIN-only |
 | `order_item_status_history` / `order_status_history` | any active staff | nobody — populated only by the `AFTER UPDATE` triggers |
@@ -245,6 +249,32 @@ lookup. See
 for the table shape and
 [API_DOCUMENTATION.md](./API_DOCUMENTATION.md) for the updated
 `create_restaurant_and_admin` signature.
+
+## Per-hour table occupancy charge (`table_hourly_rates`)
+
+`0036_table_hourly_charge.sql` adds `table_hourly_rates` — an admin-managed list
+of preset hourly rates (e.g. `100.00`, `150.00`) staff pick from when adding a
+per-hour table occupancy charge to a dine-in order — and follows the exact
+split-policy pattern already used for `discounts`:
+
+- `table_hourly_rates_select` — SERVICE/RESTRODESK/ADMIN, since staff pricing a
+  charge at billing time need to read the preset list, not just ADMIN.
+- `table_hourly_rates_write` — ADMIN only, `for all` (covers insert and delete;
+  there's no update policy because nothing in this schema ever edits a preset's
+  `rate` in place — removing and re-adding a different rate is the only
+  supported change, and either way it never retroactively affects an order
+  that already applied a charge, since the rate actually used is copied onto
+  `orders.hourly_rate` at `apply_table_hourly_charge()` time).
+
+The RPC-level work — `apply_table_hourly_charge`/`remove_table_hourly_charge`
+(SERVICE/RESTRODESK/ADMIN, each does its own `is_active_staff` check) — isn't
+gated by `table_hourly_rates` RLS at all: those RPCs accept any positive
+`p_hourly_rate` the caller passes, they don't require it to match a row in this
+table. `table_hourly_rates` is purely a UI convenience list, not a server-side
+whitelist. See
+[DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md#per-hour-table-occupancy-charge-0036_table_hourly_chargesql)
+and [API_DOCUMENTATION.md](./API_DOCUMENTATION.md) for the RPC signatures and
+guard conditions.
 
 ## Cross-restaurant isolation
 

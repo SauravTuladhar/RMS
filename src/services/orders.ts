@@ -78,6 +78,19 @@ export async function applyDiscount(orderId: string, discountId: string | null) 
   if (error) throw error
 }
 
+export async function applyTableHourlyCharge(orderId: string, hourlyRate: number) {
+  const { error } = await supabase.rpc('apply_table_hourly_charge', {
+    p_order_id: orderId,
+    p_hourly_rate: hourlyRate,
+  })
+  if (error) throw error
+}
+
+export async function removeTableHourlyCharge(orderId: string) {
+  const { error } = await supabase.rpc('remove_table_hourly_charge', { p_order_id: orderId })
+  if (error) throw error
+}
+
 export async function cancelOrder(orderId: string, reason: string) {
   const { error } = await supabase
     .from('orders')

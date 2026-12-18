@@ -118,6 +118,7 @@ type RestaurantSettingsRow = {
   next_invoice_sequence: number
   next_order_sequence: number
   low_stock_notifications_enabled: boolean
+  hourly_table_charge_enabled: boolean
   created_at: string
   updated_at: string
 }
@@ -131,6 +132,7 @@ type RestaurantSettingsInsert = {
   next_invoice_sequence?: number
   next_order_sequence?: number
   low_stock_notifications_enabled?: boolean
+  hourly_table_charge_enabled?: boolean
   created_at?: string
   updated_at?: string
 }
@@ -145,6 +147,7 @@ type RestaurantTableRow = {
   current_customer_count: number | null
   is_archived: boolean
   qr_token: string
+  occupied_at: string | null
   created_at: string
   updated_at: string
 }
@@ -158,8 +161,22 @@ type RestaurantTableInsert = {
   current_customer_count?: number | null
   is_archived?: boolean
   qr_token?: string
+  occupied_at?: string | null
   created_at?: string
   updated_at?: string
+}
+
+type TableHourlyRateRow = {
+  id: string
+  restaurant_id: string
+  rate: number
+  created_at: string
+}
+type TableHourlyRateInsert = {
+  id?: string
+  restaurant_id: string
+  rate: number
+  created_at?: string
 }
 
 type CustomerOrderRequestRow = {
@@ -345,6 +362,9 @@ type OrderRow = {
   write_off_at: string | null
   write_off_by: string | null
   customer_id: string | null
+  hourly_rate: number | null
+  hourly_occupied_hours: number | null
+  hourly_charge_amount: number | null
   created_at: string
   updated_at: string
 }
@@ -377,6 +397,9 @@ type OrderInsert = {
   write_off_at?: string | null
   write_off_by?: string | null
   customer_id?: string | null
+  hourly_rate?: number | null
+  hourly_occupied_hours?: number | null
+  hourly_charge_amount?: number | null
   created_at?: string
   updated_at?: string
 }
@@ -517,6 +540,9 @@ type InvoiceRow = {
   total_amount: number
   tax_percent_snapshot: number
   service_charge_percent_snapshot: number
+  hourly_rate_snapshot: number | null
+  hourly_occupied_hours_snapshot: number | null
+  hourly_charge_amount_snapshot: number | null
   payment_status: PaymentStatus
   issued_by: string | null
   created_at: string
@@ -537,6 +563,9 @@ type InvoiceInsert = {
   total_amount: number
   tax_percent_snapshot?: number
   service_charge_percent_snapshot?: number
+  hourly_rate_snapshot?: number | null
+  hourly_occupied_hours_snapshot?: number | null
+  hourly_charge_amount_snapshot?: number | null
   payment_status?: PaymentStatus
   issued_by?: string | null
   created_at?: string
@@ -986,6 +1015,7 @@ export type Database = {
       order_item_status_history: Table<OrderItemStatusHistoryRow, OrderItemStatusHistoryInsert>
       order_status_history: Table<OrderStatusHistoryRow, OrderStatusHistoryInsert>
       discounts: Table<DiscountRow, DiscountInsert>
+      table_hourly_rates: Table<TableHourlyRateRow, TableHourlyRateInsert>
       invoices: Table<InvoiceRow, InvoiceInsert>
       invoice_items: Table<InvoiceItemRow, InvoiceItemInsert>
       payments: Table<PaymentRow, PaymentInsert>
@@ -1039,6 +1069,14 @@ export type Database = {
       request_bill: { Args: { p_order_id: string }; Returns: undefined }
       apply_order_discount: {
         Args: { p_order_id: string; p_discount_id: string | null }
+        Returns: undefined
+      }
+      apply_table_hourly_charge: {
+        Args: { p_order_id: string; p_hourly_rate: number }
+        Returns: undefined
+      }
+      remove_table_hourly_charge: {
+        Args: { p_order_id: string }
         Returns: undefined
       }
       generate_invoice: { Args: { p_order_id: string }; Returns: string }
