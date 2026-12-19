@@ -393,4 +393,49 @@ describe('menu service', () => {
       await expect(deleteAddon('ad1')).rejects.toThrow('fail')
     })
   })
+
+  describe('getMenuItemAndVariantNames', () => {
+    it('returns a lookup keyed by id for both items and variants', async () => {
+      const { getMenuItemAndVariantNames } = await import('@/services/menu')
+      fromMock
+        .mockReturnValueOnce(createQueryBuilder({ data: [{ id: 'i1', name: 'Momo' }], error: null }))
+        .mockReturnValueOnce(createQueryBuilder({ data: [{ id: 'v1', name: 'Large' }], error: null }))
+
+      const result = await getMenuItemAndVariantNames(['i1'], ['v1'])
+
+      expect(fromMock).toHaveBeenNthCalledWith(1, 'menu_items')
+      expect(fromMock).toHaveBeenNthCalledWith(2, 'menu_item_variants')
+      expect(result.get('i1')).toBe('Momo')
+      expect(result.get('v1')).toBe('Large')
+    })
+
+    it('skips querying a table whose id list is empty', async () => {
+      const { getMenuItemAndVariantNames } = await import('@/services/menu')
+      fromMock.mockReturnValueOnce(createQueryBuilder({ data: [{ id: 'i1', name: 'Momo' }], error: null }))
+
+      const result = await getMenuItemAndVariantNames(['i1'], [])
+
+      expect(fromMock).toHaveBeenCalledTimes(1)
+      expect(fromMock).toHaveBeenCalledWith('menu_items')
+      expect(result.get('i1')).toBe('Momo')
+    })
+
+    it('throws when the items query errors', async () => {
+      const { getMenuItemAndVariantNames } = await import('@/services/menu')
+      fromMock
+        .mockReturnValueOnce(createQueryBuilder({ data: null, error: new Error('items failed') }))
+        .mockReturnValueOnce(createQueryBuilder({ data: [], error: null }))
+
+      await expect(getMenuItemAndVariantNames(['i1'], ['v1'])).rejects.toThrow('items failed')
+    })
+
+    it('throws when the variants query errors', async () => {
+      const { getMenuItemAndVariantNames } = await import('@/services/menu')
+      fromMock
+        .mockReturnValueOnce(createQueryBuilder({ data: [], error: null }))
+        .mockReturnValueOnce(createQueryBuilder({ data: null, error: new Error('variants failed') }))
+
+      await expect(getMenuItemAndVariantNames(['i1'], ['v1'])).rejects.toThrow('variants failed')
+    })
+  })
 })

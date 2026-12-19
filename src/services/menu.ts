@@ -117,3 +117,20 @@ export async function deleteAddon(id: string) {
   const { error } = await supabase.from('menu_item_addons').delete().eq('id', id)
   if (error) throw error
 }
+
+export async function getMenuItemAndVariantNames(menuItemIds: string[], variantIds: string[]): Promise<Map<string, string>> {
+  const [{ data: items, error: itemsError }, { data: variants, error: variantsError }] = await Promise.all([
+    menuItemIds.length > 0
+      ? supabase.from('menu_items').select('id, name').in('id', menuItemIds)
+      : Promise.resolve({ data: [], error: null }),
+    variantIds.length > 0
+      ? supabase.from('menu_item_variants').select('id, name').in('id', variantIds)
+      : Promise.resolve({ data: [], error: null }),
+  ])
+  if (itemsError) throw itemsError
+  if (variantsError) throw variantsError
+  const lookup = new Map<string, string>()
+  for (const item of items ?? []) lookup.set(item.id, item.name)
+  for (const variant of variants ?? []) lookup.set(variant.id, variant.name)
+  return lookup
+}
