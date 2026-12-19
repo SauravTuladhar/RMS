@@ -140,7 +140,8 @@ test('RMS live flow: QR link, staff creation, customer order, RESTRODESK clear-t
       await ownerPage.locator('#new_full_name').fill('E2E RestroDesk Tester')
       await ownerPage.locator('#new_email').fill(staffEmail)
       await ownerPage.getByRole('combobox').first().click()
-      await ownerPage.getByRole('option', { name: 'RESTRODESK', exact: true }).click()
+      // The dropdown renders roleLabel('RESTRODESK') ("Restrodesk"), not the raw enum value.
+      await ownerPage.getByRole('option', { name: 'Restrodesk', exact: true }).click()
       await ownerPage.getByRole('button', { name: 'Create login' }).click()
       const code = ownerPage.locator('code')
       await expect(code).toBeVisible({ timeout: 15_000 })
