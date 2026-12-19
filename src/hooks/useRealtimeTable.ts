@@ -15,7 +15,9 @@ export function useRealtimeTable(
 ) {
   const queryClient = useQueryClient()
   const queryKeysRef = useRef(queryKeys)
-  queryKeysRef.current = queryKeys
+  useEffect(() => {
+    queryKeysRef.current = queryKeys
+  })
 
   const tablesKey = tables.join(',')
 

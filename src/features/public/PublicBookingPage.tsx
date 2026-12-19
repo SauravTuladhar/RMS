@@ -10,7 +10,8 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
-import { PublicLayout, usePublicHotelInfo } from '@/features/public/PublicLayout'
+import { PublicLayout } from '@/features/public/PublicLayout'
+import { usePublicHotelInfo } from '@/features/public/usePublicHotelInfo'
 import { usePageMeta } from '@/hooks/usePageMeta'
 import { formatNPR } from '@/lib/currency'
 import { getErrorMessage } from '@/lib/errorMessage'
@@ -188,6 +189,8 @@ export function PublicBookingPage() {
     if (roomId || !hotel) return
     const fromQuery = searchParams.get('room')
     if (fromQuery && hotel.rooms.some((r) => r.id === fromQuery)) {
+      // Deliberate: seeds roomId once the async room list + URL param are both available.
+      // eslint-disable-next-line react/set-state-in-effect
       setRoomId(fromQuery)
     } else if (hotel.rooms.length === 1) {
       setRoomId(hotel.rooms[0].id)
@@ -202,6 +205,8 @@ export function PublicBookingPage() {
   // Debounced availability check whenever room + both valid dates are set.
   useEffect(() => {
     if (!roomId || !datesValid) {
+      // Deliberate: resets availability status when the room/date selection becomes invalid.
+      // eslint-disable-next-line react/set-state-in-effect
       setAvailability('idle')
       return
     }

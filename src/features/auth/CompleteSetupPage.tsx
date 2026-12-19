@@ -64,6 +64,8 @@ export function CompleteSetupPage() {
   useEffect(() => {
     if (attempted.current) return
     if (!pendingRestaurantName || !pendingFullName || !pendingSignupCode) {
+      // Deliberate: falls back to the manual form once we know the signup metadata is missing.
+      // eslint-disable-next-line react/set-state-in-effect
       setIsAutoRunning(false)
       return
     }

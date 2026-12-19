@@ -65,7 +65,12 @@ export function TableOrderDialog({
   })
   const hourlyChargeEnabled = settingsQuery.data?.hourly_table_charge_enabled ?? false
   useEffect(() => {
+    // Deliberate: resets the editable discount choice when the loaded order changes,
+    // keyed on the narrower id/discount_id fields rather than orderQuery.data itself so
+    // this doesn't re-run on every refetch that returns an equal-but-new object.
+    // eslint-disable-next-line react/set-state-in-effect
     if (orderQuery.data) setDiscountChoice(orderQuery.data.discount_id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderQuery.data?.id, orderQuery.data?.discount_id])
   const discountsQuery = useQuery({
     queryKey: ['discounts', restaurantId],

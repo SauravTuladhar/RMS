@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { Badge } from '@/components/ui/badge'
@@ -50,12 +50,13 @@ function CategoryFormDialog({
     handleSubmit,
     reset,
     setValue,
-    watch,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<CategoryFormValues>({
     resolver: zodResolver(categorySchema),
     defaultValues: { name: category?.name ?? '', is_active: category?.is_active ?? true },
   })
+  const isActive = useWatch({ control, name: 'is_active' })
 
   async function onSubmit(values: CategoryFormValues) {
     try {
@@ -94,7 +95,7 @@ function CategoryFormDialog({
           </div>
           <div className="flex items-center justify-between">
             <Label htmlFor="is_active">Active</Label>
-            <Switch id="is_active" checked={watch('is_active')} onCheckedChange={(v) => setValue('is_active', v)} />
+            <Switch id="is_active" checked={isActive} onCheckedChange={(v) => setValue('is_active', v)} />
           </div>
           <DialogFooter>
             <Button type="submit" disabled={isSubmitting}>

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Grid2x2, LayoutList, Plus, QrCode, Users } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
@@ -59,7 +59,7 @@ function TableFormDialog({
     handleSubmit,
     reset,
     setValue,
-    watch,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<TableFormInput, unknown, TableFormValues>({
     resolver: zodResolver(tableSchema),
@@ -70,6 +70,7 @@ function TableFormDialog({
       status: table?.status ?? 'AVAILABLE',
     },
   })
+  const status = useWatch({ control, name: 'status' })
 
   async function onSubmit(values: TableFormValues) {
     try {
@@ -117,7 +118,7 @@ function TableFormDialog({
           </div>
           <div className="flex flex-col gap-1.5">
             <Label>Status</Label>
-            <Select value={watch('status')} onValueChange={(v) => setValue('status', v as TableFormValues['status'])}>
+            <Select value={status} onValueChange={(v) => setValue('status', v as TableFormValues['status'])}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>

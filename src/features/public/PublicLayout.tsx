@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
 import { Building2, Mail, Menu, MapPin, Phone } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -10,20 +9,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { getPublicHotelInfo } from '@/services/publicBooking'
+import { usePublicHotelInfo } from '@/features/public/usePublicHotelInfo'
 
-/**
- * Shared query for the public hotel/restaurant info. Uses a fixed query key so
- * every public page that calls this hook shares one cached fetch instead of
- * re-requesting the same data on every page.
- */
-export function usePublicHotelInfo() {
-  return useQuery({
-    queryKey: ['publicHotelInfo'],
-    queryFn: getPublicHotelInfo,
-    staleTime: 5 * 60 * 1000,
-  })
-}
+const CURRENT_YEAR = new Date().getFullYear()
 
 const NAV_LINKS = [
   { to: '/', label: 'Home' },
@@ -133,7 +121,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
         <div className="border-t px-4 py-4 text-center text-xs text-muted-foreground sm:px-6">
-          &copy; {new Date().getFullYear()} {hotel?.name ?? 'Our Hotel & Restaurant'}. All rights reserved.
+          &copy; {CURRENT_YEAR} {hotel?.name ?? 'Our Hotel & Restaurant'}. All rights reserved.
         </div>
       </footer>
     </div>

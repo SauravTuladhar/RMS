@@ -19,7 +19,7 @@ export function HotelDashboardPage() {
   const restaurantId = useRestaurantId()
   const queryClient = useQueryClient()
   const [confirmingId, setConfirmingId] = useState<string | null>(null)
-  const todayStr = format(new Date(), 'yyyy-MM-dd')
+  const [todayStr] = useState(() => format(new Date(), 'yyyy-MM-dd'))
 
   const confirmedQuery = useQuery({
     queryKey: ['hotelBookings', restaurantId, 'CONFIRMED'],

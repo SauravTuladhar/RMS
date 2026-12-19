@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
@@ -50,7 +50,7 @@ export function ItemFormDialog({
     handleSubmit,
     reset,
     setValue,
-    watch,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<ItemFormInput, unknown, ItemFormValues>({
     resolver: zodResolver(itemSchema),
@@ -65,6 +65,7 @@ export function ItemFormDialog({
       is_available: item?.is_available ?? true,
     },
   })
+  const formValues = useWatch({ control })
 
   async function handleImageSelected(file: File | undefined) {
     if (!file) return
@@ -126,7 +127,7 @@ export function ItemFormDialog({
         <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
           <div className="flex flex-col gap-1.5">
             <Label>Category</Label>
-            <Select value={watch('category_id')} onValueChange={(v) => setValue('category_id', v)}>
+            <Select value={formValues.category_id} onValueChange={(v) => setValue('category_id', v)}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
@@ -151,8 +152,8 @@ export function ItemFormDialog({
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="image_file">Photo (optional)</Label>
-            {watch('image_url') && (
-              <img src={watch('image_url')} alt="" className="h-24 w-24 rounded-md border object-cover" />
+            {formValues.image_url && (
+              <img src={formValues.image_url} alt="" className="h-24 w-24 rounded-md border object-cover" />
             )}
             <Input
               id="image_file"
@@ -176,11 +177,19 @@ export function ItemFormDialog({
           </div>
           <div className="flex items-center justify-between">
             <Label htmlFor="is_vegetarian">Vegetarian</Label>
-            <Switch id="is_vegetarian" checked={watch('is_vegetarian')} onCheckedChange={(v) => setValue('is_vegetarian', v)} />
+            <Switch
+              id="is_vegetarian"
+              checked={formValues.is_vegetarian}
+              onCheckedChange={(v) => setValue('is_vegetarian', v)}
+            />
           </div>
           <div className="flex items-center justify-between">
             <Label htmlFor="is_available">Available</Label>
-            <Switch id="is_available" checked={watch('is_available')} onCheckedChange={(v) => setValue('is_available', v)} />
+            <Switch
+              id="is_available"
+              checked={formValues.is_available}
+              onCheckedChange={(v) => setValue('is_available', v)}
+            />
           </div>
           <DialogFooter>
             <Button type="submit" disabled={isSubmitting}>
