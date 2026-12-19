@@ -182,7 +182,7 @@ export async function getHotelReport(restaurantId: string, range: DateRange) {
 
   const totalBookings = bookings.length
   const totalRevenue = bookings.reduce((s, b) => s + b.total_amount, 0)
-  const totalNights = bookings.reduce((s, b) => s + b.nights, 0)
+  const totalNights = bookings.reduce((s, b) => s + (b.nights ?? 0), 0)
   const avgBookingValue = totalBookings > 0 ? totalRevenue / totalBookings : 0
 
   const roomIds = [...new Set(bookings.map((b) => b.room_id))]
