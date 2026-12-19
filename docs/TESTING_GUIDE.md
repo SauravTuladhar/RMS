@@ -4,8 +4,12 @@ Two suites exist today:
 
 - **Unit** (`tests/unit`, Vitest): pure logic and small components — currency
   formatting, date-range helpers, error-message mapping, client error logging, the
-  app-wide `ErrorBoundary`, and the waiter order-cart hook (`useOrderCart`).
-  Run with `npm run test:unit`.
+  app-wide `ErrorBoundary`, the waiter order-cart hook (`useOrderCart`), the shared
+  `HourlyChargeControl` (`tests/unit/HourlyChargeControl.test.tsx` — the per-hour
+  table charge picker: no-presets state, applying a rate, and its error paths), and
+  the `src/services/*` layer (`tests/unit/services/`, including `menu.test.ts` for
+  the menu service's `getMenuItemAndVariantNames` lookup, and hourly-charge coverage
+  in `billing.test.ts`/`orders.test.ts`). Run with `npm run test:unit`.
 - **E2E** (`tests/e2e`, Playwright): a live-backend suite that runs against a real
   Supabase project rather than a disposable local stack (see
   [tests/e2e/README.md](./tests/e2e/README.md) for exactly what it covers, how it

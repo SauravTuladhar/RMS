@@ -77,7 +77,10 @@ from Service/RestroDesk ordering and the customer self-order menu immediately.
 ### Billing
 Three tabs (RestroDesk has this same screen at `/restrodesk/billing`):
 - **To invoice** — orders with a bill requested; apply a discount and generate the
-  invoice.
+  invoice. If the **Table hourly charge** is enabled in Settings, a dine-in order
+  on an occupied table also shows a rate picker here to add that table's time-based
+  charge before invoicing (or **Remove** it once applied) — see
+  [Applying the table hourly charge](#applying-the-table-hourly-charge) below.
 - **Invoices** — every invoice, with payment recording (supports partial/split
   payments) and refunds.
 - **Discounts** — create/edit discount codes. Both Admin and RestroDesk can define
@@ -98,8 +101,11 @@ without deleting their history).
   `/restrodesk/inventory`.
 - **Expenses** — log operating costs by category (rent, electricity, salary, etc.).
   RestroDesk has this same screen at `/restrodesk/expenses`.
-- **Settings** — currency, tax %, service charge %, invoice numbering prefix, and
-  low-stock notification toggle. Admin only.
+- **Settings** — currency, tax %, service charge %, invoice numbering prefix,
+  low-stock notification toggle, and the **Table hourly charge** toggle (off by
+  default) with its **Table hourly rates** list — the preset per-hour rates staff
+  can pick from when charging a table for time occupied; at least one rate must be
+  added here before anyone can apply the charge. Admin only.
 
 ### Hotel Rooms & Hotel Bookings
 Admin can also manage the hotel module directly, at `/admin/hotel/rooms` and
@@ -138,6 +144,15 @@ Admin-only.
 - **Clear** appears directly on a table's card once it has no unsettled order — use
   it to reset the table to Available (e.g. after the admin or billing flow has
   settled it, or to manually free up a stuck Cleaning table).
+
+### Applying the table hourly charge
+If an Admin has turned on **Table hourly charge** in Settings and set up at least
+one preset rate, an occupied dine-in table's order (from its card popup, or from
+**Orders** → "My orders") shows how long it's been occupied and a rate picker next
+to **Apply hourly charge** — pick one of the admin's preset rates and apply it
+before the bill is requested or invoiced. Once applied, the charge shows on the
+order with a **Remove** option in its place. Service and RestroDesk can both apply
+it; only a configured preset rate can be chosen, not an arbitrary amount.
 
 ### Reviewing customer self-order requests
 When a customer scans a table's QR code and sends an order from their phone, that
