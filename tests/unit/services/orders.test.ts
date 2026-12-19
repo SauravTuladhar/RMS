@@ -142,6 +142,45 @@ describe('orders service', () => {
     })
   })
 
+  describe('applyTableHourlyCharge', () => {
+    it('calls apply_table_hourly_charge with renamed args', async () => {
+      const { applyTableHourlyCharge } = await import('@/services/orders')
+      rpcMock.mockResolvedValueOnce({ data: null, error: null })
+
+      await applyTableHourlyCharge('o1', 150)
+
+      expect(rpcMock).toHaveBeenCalledWith('apply_table_hourly_charge', {
+        p_order_id: 'o1',
+        p_hourly_rate: 150,
+      })
+    })
+
+    it('propagates the RPC error', async () => {
+      const { applyTableHourlyCharge } = await import('@/services/orders')
+      rpcMock.mockResolvedValueOnce({ data: null, error: new Error('fail') })
+
+      await expect(applyTableHourlyCharge('o1', 150)).rejects.toThrow('fail')
+    })
+  })
+
+  describe('removeTableHourlyCharge', () => {
+    it('calls remove_table_hourly_charge with p_order_id', async () => {
+      const { removeTableHourlyCharge } = await import('@/services/orders')
+      rpcMock.mockResolvedValueOnce({ data: null, error: null })
+
+      await removeTableHourlyCharge('o1')
+
+      expect(rpcMock).toHaveBeenCalledWith('remove_table_hourly_charge', { p_order_id: 'o1' })
+    })
+
+    it('propagates the RPC error', async () => {
+      const { removeTableHourlyCharge } = await import('@/services/orders')
+      rpcMock.mockResolvedValueOnce({ data: null, error: new Error('fail') })
+
+      await expect(removeTableHourlyCharge('o1')).rejects.toThrow('fail')
+    })
+  })
+
   describe('cancelOrder', () => {
     it('updates order_status, cancellation_reason, and closed_at', async () => {
       const { cancelOrder } = await import('@/services/orders')

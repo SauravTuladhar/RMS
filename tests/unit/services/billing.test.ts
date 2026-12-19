@@ -408,4 +408,68 @@ describe('billing service', () => {
       await expect(updateDiscount('d1', { is_active: false })).rejects.toThrow('fail')
     })
   })
+
+  describe('listTableHourlyRates', () => {
+    it('returns hourly rates for a restaurant, ordered by rate', async () => {
+      const { listTableHourlyRates } = await import('@/services/billing')
+      const data = [{ id: 'hr1', rate: 100 }, { id: 'hr2', rate: 150 }]
+      const builder = createQueryBuilder({ data, error: null })
+      fromMock.mockReturnValueOnce(builder)
+
+      const result = await listTableHourlyRates('r1')
+
+      expect(result).toEqual(data)
+      expect(fromMock).toHaveBeenCalledWith('table_hourly_rates')
+      expect(builder.eq).toHaveBeenCalledWith('restaurant_id', 'r1')
+      expect(builder.order).toHaveBeenCalledWith('rate')
+    })
+
+    it('propagates the Supabase error', async () => {
+      const { listTableHourlyRates } = await import('@/services/billing')
+      fromMock.mockReturnValueOnce(createQueryBuilder({ data: null, error: new Error('fail') }))
+
+      await expect(listTableHourlyRates('r1')).rejects.toThrow('fail')
+    })
+  })
+
+  describe('createTableHourlyRate', () => {
+    it('inserts the restaurant id and rate', async () => {
+      const { createTableHourlyRate } = await import('@/services/billing')
+      const builder = createQueryBuilder({ data: null, error: null })
+      fromMock.mockReturnValueOnce(builder)
+
+      await createTableHourlyRate('r1', 150)
+
+      expect(fromMock).toHaveBeenCalledWith('table_hourly_rates')
+      expect(builder.insert).toHaveBeenCalledWith({ restaurant_id: 'r1', rate: 150 })
+    })
+
+    it('propagates the Supabase error', async () => {
+      const { createTableHourlyRate } = await import('@/services/billing')
+      fromMock.mockReturnValueOnce(createQueryBuilder({ data: null, error: new Error('fail') }))
+
+      await expect(createTableHourlyRate('r1', 150)).rejects.toThrow('fail')
+    })
+  })
+
+  describe('deleteTableHourlyRate', () => {
+    it('deletes the rate by id', async () => {
+      const { deleteTableHourlyRate } = await import('@/services/billing')
+      const builder = createQueryBuilder({ data: null, error: null })
+      fromMock.mockReturnValueOnce(builder)
+
+      await deleteTableHourlyRate('hr1')
+
+      expect(fromMock).toHaveBeenCalledWith('table_hourly_rates')
+      expect(builder.delete).toHaveBeenCalled()
+      expect(builder.eq).toHaveBeenCalledWith('id', 'hr1')
+    })
+
+    it('propagates the Supabase error', async () => {
+      const { deleteTableHourlyRate } = await import('@/services/billing')
+      fromMock.mockReturnValueOnce(createQueryBuilder({ data: null, error: new Error('fail') }))
+
+      await expect(deleteTableHourlyRate('hr1')).rejects.toThrow('fail')
+    })
+  })
 })
