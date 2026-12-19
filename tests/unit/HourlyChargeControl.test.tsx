@@ -12,6 +12,7 @@ vi.mock('@/services/billing', () => ({ listTableHourlyRates: listTableHourlyRate
 vi.mock('@/services/orders', () => ({ applyTableHourlyCharge: applyTableHourlyChargeMock }))
 vi.mock('@/hooks/useRestaurantId', () => ({ useRestaurantId: useRestaurantIdMock }))
 vi.mock('sonner', () => ({ toast: toastMock }))
+vi.mock('@/lib/logClientError', () => ({ logClientError: vi.fn() }))
 
 function renderControl(props: Partial<{ orderId: string; occupiedAt: string; onDone: () => void }> = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
