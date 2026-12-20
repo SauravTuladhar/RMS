@@ -9,9 +9,11 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { EmptyState } from '@/components/common/EmptyState'
+import { ModuleDisabledNotice } from '@/components/common/ModuleDisabledNotice'
 import { PageHeader } from '@/components/common/PageHeader'
 import { ItemFormDialog } from '@/features/admin/ItemFormDialog'
 import { ItemOptionsDialog } from '@/features/admin/ItemOptionsDialog'
+import { useModuleGuard } from '@/hooks/useModuleGuard'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { formatNPR } from '@/lib/currency'
 import { getErrorMessage } from '@/lib/errorMessage'
@@ -20,6 +22,7 @@ import { archiveMenuItem, listCategories, listMenuItemsWithOptions } from '@/ser
 
 export function AdminMenuPage() {
   const restaurantId = useRestaurantId()
+  const restaurantModuleEnabled = useModuleGuard('restaurant')
   const queryClient = useQueryClient()
   const [activeCategory, setActiveCategory] = useState<string>('')
 
@@ -49,6 +52,8 @@ export function AdminMenuPage() {
       toast.error(getErrorMessage(error, 'Could not archive item'))
     }
   }
+
+  if (!restaurantModuleEnabled) return <ModuleDisabledNotice module="restaurant" />
 
   if (categoriesQuery.isLoading || itemsQuery.isLoading) {
     return (

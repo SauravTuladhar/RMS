@@ -124,6 +124,40 @@ the SQL wins.
   redefined (body-only, no signature change) to fold the charge into the
   taxable base / snapshot it onto the invoice, respectively.
 
+### What changed after `0036`
+
+- **`0037_module_toggles.sql`** — two new feature-flag columns on
+  `restaurant_settings`, `hotel_module_enabled` / `restaurant_module_enabled`
+  (`boolean not null default true` each), letting a tenant of this combined
+  restaurant+hotel product disable the half it doesn't use. See
+  [Module toggles](#module-toggles-0037_module_togglessql) below. No RLS or
+  RPC change — the existing `restaurant_settings_select`/`_update` policies
+  already cover any new column on the table, and
+  `create_restaurant_and_admin` already inserts only `restaurant_id` into
+  `restaurant_settings`, letting every other column (including these two)
+  take its column default. Enforcement (e.g. blocking `create_room_booking`
+  when `hotel_module_enabled` is `false`) is deferred to a later migration.
+
+### What changed after `0037`
+
+- **`0038_module_toggle_enforcement.sql`** — starts enforcing the two
+  `0037` flags. `get_public_hotel_info()` is redefined (body-only) to also
+  return `hotel_module_enabled`/`restaurant_module_enabled` for the active
+  restaurant, read from its `restaurant_settings` row — the public booking/
+  restaurant pages have no other way to learn these flags, since
+  `restaurant_settings`' own RLS is staff-only, but `get_public_hotel_info`
+  already runs `SECURITY DEFINER` with the restaurant row in hand, and only
+  ever surfaces these two booleans from that table, nothing else.
+  `create_room_booking` is redefined (body-only, signature unchanged since
+  `0034`) to raise an exception up front — right after the room lookup,
+  before any date/guest-field validation — if `hotel_module_enabled` is
+  `false` for that room's restaurant, mirroring the exact style of the
+  existing `hourly_table_charge_enabled` check inside
+  `apply_table_hourly_charge` (`0036`). This is the real enforcement
+  boundary for the public booking flow; everything else about the module
+  toggle (hiding the booking UI when the flag is off) is UX only. No RLS
+  change — no new table, no new column beyond what `0037` already added.
+
 ### Current authoritative definition of each repeatedly-redefined RPC
 
 Several RPCs have been through more than one `create or replace function` across the
@@ -147,9 +181,9 @@ right now" from git history each time, here's where each one currently stands:
 | `submit_customer_order_request` | `0034` (adds optional `p_customer_phone`; the only RPC in this schema whose signature changed via drop + recreate rather than body-only `create or replace` — see the Customer loyalty section below) |
 | `approve_customer_order_request` | `0034` (links the resulting order to a customer by phone, if one was captured) |
 | `reject_customer_order_request` | `0014` |
-| `create_room_booking` | `0034` (links the new booking to a customer by phone) |
+| `create_room_booking` | `0038` (raises an exception up front if `hotel_module_enabled` is `false` for the room's restaurant; `0034`'s customer-linking behavior unchanged) |
 | `record_room_booking_payment` | `0034` (credits the booking's linked customer via `add_customer_spend`) |
-| `get_public_hotel_info` | `0031` (adds `image_url`/`hours_text`) |
+| `get_public_hotel_info` | `0038` (also returns `hotel_module_enabled`/`restaurant_module_enabled`; `0031`'s `image_url`/`hours_text` fields unchanged) |
 | `get_public_menu` | `0032` — new |
 | `notify_expired_holds` | `0030` — new, run by `pg_cron` every 5 minutes, never called by the client |
 | `upsert_customer_visit`, `add_customer_spend`, `link_order_to_customer` | `0033` — new; the first two are internal helpers with no client grant (same style as `write_audit_log`/`recompute_order_totals`) |
@@ -214,7 +248,9 @@ route namespace (with `/waiter/*` and `/frontdesk/*` kept as redirects) — see
   `hourly_table_charge_enabled` (`boolean`, default `false`, added `0036`) gates the
   per-hour table occupancy charge feature — see
   [Per-hour table occupancy charge](#per-hour-table-occupancy-charge-0036_table_hourly_chargesql)
-  below.
+  below. `hotel_module_enabled` / `restaurant_module_enabled` (`boolean`, both
+  default `true`, added `0037`) are module toggles — see
+  [Module toggles](#module-toggles-0037_module_togglessql) below.
 
 ## Signup access control (`0035_signup_access_code.sql`)
 
@@ -498,6 +534,41 @@ admin-managed list of preset rates.
   **hourly_charge_amount_snapshot** — nullable, frozen copies of the order's
   three hourly columns at invoice-generation time, same immutable-snapshot
   treatment `generate_invoice` already gives every other monetary field.
+
+## Module toggles (`0037_module_toggles.sql`)
+
+This is a combined restaurant + hotel management product, and not every tenant
+runs both halves. `restaurant_settings` carries two independent feature-flag
+columns letting a tenant disable the half it doesn't use:
+
+- **restaurant_settings.hotel_module_enabled** — `boolean not null default
+  true`.
+- **restaurant_settings.restaurant_module_enabled** — `boolean not null
+  default true`.
+
+Both default `true`, so every existing restaurant (and any new signup via
+`create_restaurant_and_admin`, which inserts only `restaurant_id` into
+`restaurant_settings` and lets every other column take its column default)
+keeps running both modules exactly as before until an ADMIN opts out of one.
+No new RLS policy was needed — the existing `restaurant_settings_select`/
+`restaurant_settings_update` policies already scope by `restaurant_id` via
+`is_active_staff` and cover any column on the table, these two included. See
+[RLS_POLICIES.md](./RLS_POLICIES.md).
+
+`0037` only added the flags; it did not yet change any RPC to enforce them.
+
+**Update (`0038_module_toggle_enforcement.sql`):** `create_room_booking` now
+enforces `hotel_module_enabled` — it raises an exception (`'The hotel module
+is not enabled for this restaurant'`) right after looking up the room, before
+any date/guest-field validation, if that room's restaurant has the flag set
+to `false`. This is the actual enforcement boundary; the frontend hiding the
+booking UI when the module is off is UX only. `get_public_hotel_info()` now
+also exposes both `hotel_module_enabled` and `restaurant_module_enabled` in
+its returned jsonb, read from `restaurant_settings` (which the function can
+do despite that table's staff-only RLS, since it runs `SECURITY DEFINER`),
+so the public site has a way to learn these flags at all — nothing else on
+`restaurant_settings` is exposed this way. `restaurant_module_enabled` still
+has no enforcing RPC yet; that remains for a later migration.
 
 See [RLS_POLICIES.md](./RLS_POLICIES.md) for who can read/write each table, and
 [DATABASE_SETUP.md](./DATABASE_SETUP.md) for how to stand this schema up on a real

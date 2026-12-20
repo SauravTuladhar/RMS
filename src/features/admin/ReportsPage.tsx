@@ -28,6 +28,7 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatCard } from '@/components/common/StatCard'
 import { useDateRangeFilter } from '@/hooks/useDateRangeFilter'
+import { useModuleGuard } from '@/hooks/useModuleGuard'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { CHART_COLORS } from '@/lib/chartColors'
 import { downloadCsv } from '@/lib/csv'
@@ -507,39 +508,52 @@ function CustomersTab({ range }: { range: { from: Date; to: Date } }) {
 
 export function AdminReportsPage() {
   const dateFilter = useDateRangeFilter('thisMonth')
+  const restaurantModuleEnabled = useModuleGuard('restaurant')
+  const hotelModuleEnabled = useModuleGuard('hotel')
+  const defaultTab = restaurantModuleEnabled ? 'sales' : hotelModuleEnabled ? 'hotel' : 'customers'
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="Reports" actions={<DateRangeFilter value={dateFilter} />} />
 
-      <Tabs defaultValue="sales">
+      <Tabs defaultValue={defaultTab}>
         <TabsList>
-          <TabsTrigger value="sales">Sales</TabsTrigger>
-          <TabsTrigger value="orders">Orders</TabsTrigger>
-          <TabsTrigger value="products">Products</TabsTrigger>
-          <TabsTrigger value="staff">Staff</TabsTrigger>
-          <TabsTrigger value="payments">Payments</TabsTrigger>
-          <TabsTrigger value="hotel">Hotel</TabsTrigger>
+          {restaurantModuleEnabled && (
+            <>
+              <TabsTrigger value="sales">Sales</TabsTrigger>
+              <TabsTrigger value="orders">Orders</TabsTrigger>
+              <TabsTrigger value="products">Products</TabsTrigger>
+              <TabsTrigger value="staff">Staff</TabsTrigger>
+              <TabsTrigger value="payments">Payments</TabsTrigger>
+            </>
+          )}
+          {hotelModuleEnabled && <TabsTrigger value="hotel">Hotel</TabsTrigger>}
           <TabsTrigger value="customers">Customers</TabsTrigger>
         </TabsList>
-        <TabsContent value="sales">
-          <SalesTab range={dateFilter.range} />
-        </TabsContent>
-        <TabsContent value="orders">
-          <OrdersTab range={dateFilter.range} />
-        </TabsContent>
-        <TabsContent value="products">
-          <ProductsTab range={dateFilter.range} />
-        </TabsContent>
-        <TabsContent value="staff">
-          <StaffTab range={dateFilter.range} />
-        </TabsContent>
-        <TabsContent value="payments">
-          <PaymentsTab range={dateFilter.range} />
-        </TabsContent>
-        <TabsContent value="hotel">
-          <HotelTab range={dateFilter.range} />
-        </TabsContent>
+        {restaurantModuleEnabled && (
+          <>
+            <TabsContent value="sales">
+              <SalesTab range={dateFilter.range} />
+            </TabsContent>
+            <TabsContent value="orders">
+              <OrdersTab range={dateFilter.range} />
+            </TabsContent>
+            <TabsContent value="products">
+              <ProductsTab range={dateFilter.range} />
+            </TabsContent>
+            <TabsContent value="staff">
+              <StaffTab range={dateFilter.range} />
+            </TabsContent>
+            <TabsContent value="payments">
+              <PaymentsTab range={dateFilter.range} />
+            </TabsContent>
+          </>
+        )}
+        {hotelModuleEnabled && (
+          <TabsContent value="hotel">
+            <HotelTab range={dateFilter.range} />
+          </TabsContent>
+        )}
         <TabsContent value="customers">
           <CustomersTab range={dateFilter.range} />
         </TabsContent>

@@ -9,12 +9,12 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { HourlyChargeControl } from '@/components/common/HourlyChargeControl'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
+import { useSettings } from '@/hooks/useSettings'
 import { formatNPR } from '@/lib/currency'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
 import { generateInvoice, listBillableOrders, listDiscounts } from '@/services/billing'
 import { applyDiscount, removeTableHourlyCharge } from '@/services/orders'
-import { getSettings } from '@/services/settings'
 import { listTables } from '@/services/tables'
 
 // Radix's Select.Item forbids an empty-string value (it's reserved for "no selection"),
@@ -34,7 +34,7 @@ export function ToInvoiceTab() {
     queryKey: ['discounts', restaurantId],
     queryFn: () => listDiscounts(restaurantId),
   })
-  const settingsQuery = useQuery({ queryKey: ['settings', restaurantId], queryFn: () => getSettings(restaurantId) })
+  const settingsQuery = useSettings(restaurantId)
   const tablesQuery = useQuery({ queryKey: ['tables', restaurantId], queryFn: () => listTables(restaurantId) })
 
   function refresh() {

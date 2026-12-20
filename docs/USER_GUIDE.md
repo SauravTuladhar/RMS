@@ -92,7 +92,9 @@ Three tabs (RestroDesk has this same screen at `/restrodesk/billing`):
 `HOTELDESK` and shows a one-time temporary password — share it with that person;
 they should change it after their first login. **Edit** on any existing staff row
 lets you change their name/phone/role or deactivate them (deactivating blocks login
-without deleting their history).
+without deleting their history). If a module is turned off in Settings, its
+role(s) don't show up as an option when adding staff — see
+[Turning a module off](#turning-a-module-off) above.
 
 ### Reports, Inventory, Expenses, Settings
 - **Reports** — sales and inventory summaries over a date range, exportable.
@@ -102,15 +104,47 @@ without deleting their history).
 - **Expenses** — log operating costs by category (rent, electricity, salary, etc.).
   RestroDesk has this same screen at `/restrodesk/expenses`.
 - **Settings** — currency, tax %, service charge %, invoice numbering prefix,
-  low-stock notification toggle, and the **Table hourly charge** toggle (off by
+  low-stock notification toggle, the **Table hourly charge** toggle (off by
   default) with its **Table hourly rates** list — the preset per-hour rates staff
   can pick from when charging a table for time occupied; at least one rate must be
-  added here before anyone can apply the charge. Admin only.
+  added here before anyone can apply the charge — and the **Modules** toggles (see
+  [Turning a module off](#turning-a-module-off) below). Admin only.
+
+### Turning a module off
+Settings → **Modules** has two toggles, both **on** by default: **Hotel features**
+and **Restaurant features**. Use these if this instance only runs one side of the
+business. Turning one off takes effect immediately:
+- **Nav and direct links** — the matching Admin nav items disappear (Hotel Rooms/
+  Hotel Bookings for hotel; Orders/Billing/Tables/Menu/Categories/Inventory/
+  Expenses for restaurant), and going to one of those URLs directly shows a
+  "feature isn't available" notice instead of the page.
+- **Whole-role dashboards** — HotelDesk's entire dashboard is blocked (with the
+  same notice and a **Sign out** button) while hotel is off; Service, RestroDesk,
+  and Chef are all blocked the same way while restaurant is off, since every
+  screen they have belongs to the restaurant side.
+- **Staff** — the disabled module's role(s) (HotelDesk for hotel; Service,
+  RestroDesk, Chef for restaurant) drop out of the role picker in **Add staff**, so
+  no new login can be created into them; this is enforced server-side too, not
+  just hidden in the dialog. An existing staff member already in one of those
+  roles keeps it and can still be edited.
+- **Reports** — the **Hotel** tab disappears when hotel is off; **Sales**,
+  **Orders**, **Products**, **Staff**, and **Payments** disappear when restaurant
+  is off. **Customers** always stays, since customer history spans both.
+- **Public booking site** — **Rooms**/**Book** drop out of the public nav and show
+  a "we don't offer rooms" page when hotel is off; **Restaurant**/**Menu** drop out
+  and show a "we don't run a restaurant" page when restaurant is off. Booking a
+  room while hotel is off is also rejected on the server, not just hidden from the
+  nav.
+
+Both toggles default to on, so nothing changes for an existing restaurant until an
+Admin deliberately turns one off here.
 
 ### Hotel Rooms & Hotel Bookings
 Admin can also manage the hotel module directly, at `/admin/hotel/rooms` and
 `/admin/hotel/bookings` — the exact same screens HotelDesk uses day to day (see the
-[HotelDesk guide](#hoteldesk-guide) below for what they do).
+[HotelDesk guide](#hoteldesk-guide) below for what they do). This is itself a
+hotel-module feature — it disappears along with everything else if hotel is
+turned off.
 
 ### Error Log
 A read-only feed of client-side errors reported from the frontend's `ErrorBoundary`
@@ -128,7 +162,9 @@ sees those same screens (seating/ordering works identically — see below) plus
 uses (see the [Admin guide](#admin-guide) above) — RestroDesk handles cashier/
 front-desk duties day to day, on top of the floor work. Neither role can set up
 tables, create a table's QR code, or force-close an unpaid bill — those stay
-Admin-only.
+Admin-only. If an Admin turns off **Restaurant features** in Settings, Service
+and RestroDesk can't sign in to a dashboard at all until it's back on — see
+[Turning a module off](#turning-a-module-off) in the Admin guide.
 
 ### Seating and ordering
 - Click an **Available** or **Reserved** table to seat a guest and start an order —
@@ -183,7 +219,9 @@ the live queue — each item shows a button for its next step:
 **Cancel** is available on any not-yet-ready item. Filter the queue by status, and
 mute/unmute the new-order sound alert from the top bar. **Completed today** lists
 everything served or completed so far today. **Notifications** shows new-order
-alerts.
+alerts. If an Admin turns off **Restaurant features** in Settings, Chef can't sign
+in to a dashboard at all until it's back on — see
+[Turning a module off](#turning-a-module-off) in the Admin guide.
 
 ---
 
@@ -191,7 +229,9 @@ alerts.
 
 HotelDesk manages the hotel module's day-to-day: **Dashboard**, **Rooms**,
 **Bookings**, and **Notifications**. Admin can reach the same two screens at
-`/admin/hotel/rooms` and `/admin/hotel/bookings`.
+`/admin/hotel/rooms` and `/admin/hotel/bookings`. If an Admin turns off **Hotel
+features** in Settings, HotelDesk can't sign in to a dashboard at all until it's
+back on — see [Turning a module off](#turning-a-module-off) in the Admin guide.
 
 ### Dashboard
 Today's check-ins and check-outs, and how many bookings are awaiting confirmation,
@@ -241,6 +281,14 @@ room directly.
    booking.
 4. **Restaurant** (`/restaurant`) — the public-facing restaurant info/menu page for
    guests (and walk-ins) who'd rather eat than book a room.
+
+If the restaurant's Admin has turned a module off in Settings (see
+[Turning a module off](#turning-a-module-off) in the Admin guide), the matching
+links disappear from this site's nav: **Rooms**/**Book** when hotel is off, or
+**Restaurant**/**Menu** when restaurant is off. Landing on one of those pages
+directly shows a short "we don't offer rooms"/"we don't run a restaurant" message
+instead, and attempting to submit a room booking while hotel is off is rejected
+even if someone reaches the form.
 
 ---
 

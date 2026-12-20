@@ -12,7 +12,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { EmptyState } from '@/components/common/EmptyState'
+import { ModuleDisabledNotice } from '@/components/common/ModuleDisabledNotice'
 import { PageHeader } from '@/components/common/PageHeader'
+import { useModuleGuard } from '@/hooks/useModuleGuard'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { supabase } from '@/integrations/supabase/client'
 import { formatNPR } from '@/lib/currency'
@@ -223,6 +225,7 @@ function ArchiveRoomDialog({ room, onDone }: { room: Room; onDone: () => void })
 export function HotelRoomsPage() {
   const restaurantId = useRestaurantId()
   const queryClient = useQueryClient()
+  const hotelModuleEnabled = useModuleGuard('hotel')
 
   const roomsQuery = useQuery({
     queryKey: ['hotelRooms', restaurantId],
@@ -232,6 +235,8 @@ export function HotelRoomsPage() {
   function refresh() {
     void queryClient.invalidateQueries({ queryKey: ['hotelRooms', restaurantId] })
   }
+
+  if (!hotelModuleEnabled) return <ModuleDisabledNotice module="hotel" />
 
   return (
     <div className="flex flex-col gap-4">

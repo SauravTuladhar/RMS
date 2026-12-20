@@ -25,6 +25,8 @@ export interface NavItem {
   label: string
   to: string
   icon?: ComponentType<{ className?: string }>
+  /** Which module this item belongs to, if any -- used to hide it when that module is disabled for the restaurant. */
+  module?: 'hotel' | 'restaurant'
 }
 
 // Lazy: pulls in react-hook-form + the zod resolver, which otherwise would ship in

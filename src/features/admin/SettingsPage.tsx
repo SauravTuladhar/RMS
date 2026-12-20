@@ -16,13 +16,14 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
 import { useDateRangeFilter } from '@/hooks/useDateRangeFilter'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
+import { useSettings } from '@/hooks/useSettings'
 import { supabase } from '@/integrations/supabase/client'
 import { formatNPR } from '@/lib/currency'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
 import { listAuditLogs } from '@/services/audit'
 import { createTableHourlyRate, deleteTableHourlyRate, listTableHourlyRates } from '@/services/billing'
-import { getRestaurant, getSettings, updateRestaurant, updateSettings } from '@/services/settings'
+import { getRestaurant, updateRestaurant, updateSettings } from '@/services/settings'
 import { listStaff } from '@/services/staff'
 
 function HourlyRatesCard() {
@@ -176,7 +177,7 @@ export function AdminSettingsPage() {
   const queryClient = useQueryClient()
 
   const restaurantQuery = useQuery({ queryKey: ['restaurant', restaurantId], queryFn: () => getRestaurant(restaurantId) })
-  const settingsQuery = useQuery({ queryKey: ['settings', restaurantId], queryFn: () => getSettings(restaurantId) })
+  const settingsQuery = useSettings(restaurantId)
 
   const [restaurantForm, setRestaurantForm] = useState<{
     name: string
@@ -193,6 +194,8 @@ export function AdminSettingsPage() {
     invoice_prefix: string
     low_stock_notifications_enabled: boolean
     hourly_table_charge_enabled: boolean
+    hotel_module_enabled: boolean
+    restaurant_module_enabled: boolean
   } | null>(null)
   const [savingRestaurant, setSavingRestaurant] = useState(false)
   const [savingSettings, setSavingSettings] = useState(false)
@@ -216,6 +219,8 @@ export function AdminSettingsPage() {
       invoice_prefix: settingsQuery.data.invoice_prefix,
       low_stock_notifications_enabled: settingsQuery.data.low_stock_notifications_enabled,
       hourly_table_charge_enabled: settingsQuery.data.hourly_table_charge_enabled,
+      hotel_module_enabled: settingsQuery.data.hotel_module_enabled,
+      restaurant_module_enabled: settingsQuery.data.restaurant_module_enabled,
     })
   }
 
@@ -272,6 +277,8 @@ export function AdminSettingsPage() {
         invoice_prefix: settingsForm.invoice_prefix.trim() || 'INV',
         low_stock_notifications_enabled: settingsForm.low_stock_notifications_enabled,
         hourly_table_charge_enabled: settingsForm.hourly_table_charge_enabled,
+        hotel_module_enabled: settingsForm.hotel_module_enabled,
+        restaurant_module_enabled: settingsForm.restaurant_module_enabled,
       })
       toast.success('Settings updated')
       void queryClient.invalidateQueries({ queryKey: ['settings', restaurantId] })
@@ -419,6 +426,37 @@ export function AdminSettingsPage() {
                       onCheckedChange={(v) => setSettingsForm({ ...settingsForm, hourly_table_charge_enabled: v })}
                     />
                   </div>
+                  <Button onClick={handleSaveSettings} disabled={savingSettings} className="w-fit">
+                    {savingSettings ? 'Saving…' : 'Save settings'}
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+
+            {settingsForm && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Modules</CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-3">
+                  <div className="flex items-center justify-between">
+                    <Label>Hotel features</Label>
+                    <Switch
+                      checked={settingsForm.hotel_module_enabled}
+                      onCheckedChange={(v) => setSettingsForm({ ...settingsForm, hotel_module_enabled: v })}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <Label>Restaurant features</Label>
+                    <Switch
+                      checked={settingsForm.restaurant_module_enabled}
+                      onCheckedChange={(v) => setSettingsForm({ ...settingsForm, restaurant_module_enabled: v })}
+                    />
+                  </div>
+                  <p className="text-muted-foreground text-xs">
+                    Turning a module off hides its staff dashboards, navigation, and public pages for this
+                    restaurant.
+                  </p>
                   <Button onClick={handleSaveSettings} disabled={savingSettings} className="w-fit">
                     {savingSettings ? 'Saving…' : 'Save settings'}
                   </Button>

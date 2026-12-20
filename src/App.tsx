@@ -132,7 +132,7 @@ function App() {
           <Route path="/admin/errors" element={<AdminErrorLogPage />} />
         </Route>
 
-        <Route element={<RoleLayout roles={['SERVICE']} navItems={SERVICE_NAV} />}>
+        <Route element={<RoleLayout roles={['SERVICE']} navItems={SERVICE_NAV} requiredModule="restaurant" />}>
           <Route path="/service/dashboard" element={<ServiceDashboardPage />} />
           <Route path="/service/tables" element={<ServiceTablesPage />} />
           <Route path="/service/orders" element={<ServiceOrdersPage />} />
@@ -143,7 +143,7 @@ function App() {
           />
         </Route>
 
-        <Route element={<RoleLayout roles={['RESTRODESK']} navItems={RESTRODESK_NAV} />}>
+        <Route element={<RoleLayout roles={['RESTRODESK']} navItems={RESTRODESK_NAV} requiredModule="restaurant" />}>
           <Route path="/restrodesk/dashboard" element={<ServiceDashboardPage />} />
           <Route path="/restrodesk/tables" element={<ServiceTablesPage />} />
           <Route path="/restrodesk/orders" element={<AdminOrdersPage />} />
@@ -172,7 +172,7 @@ function App() {
         <Route path="/frontdesk/expenses" element={<Navigate to="/restrodesk/expenses" replace />} />
         <Route path="/frontdesk/notifications" element={<Navigate to="/restrodesk/notifications" replace />} />
 
-        <Route element={<RoleLayout roles={['CHEF']} navItems={CHEF_NAV} />}>
+        <Route element={<RoleLayout roles={['CHEF']} navItems={CHEF_NAV} requiredModule="restaurant" />}>
           <Route path="/chef/dashboard" element={<ChefDashboardPage />} />
           <Route path="/chef/orders" element={<ChefOrdersPage />} />
           <Route path="/chef/completed" element={<ChefCompletedPage />} />
@@ -182,7 +182,7 @@ function App() {
           />
         </Route>
 
-        <Route element={<RoleLayout roles={['HOTELDESK']} navItems={HOTELDESK_NAV} />}>
+        <Route element={<RoleLayout roles={['HOTELDESK']} navItems={HOTELDESK_NAV} requiredModule="hotel" />}>
           <Route path="/hoteldesk/dashboard" element={<HotelDashboardPage />} />
           <Route path="/hoteldesk/rooms" element={<HotelRoomsPage />} />
           <Route path="/hoteldesk/bookings" element={<HotelBookingsPage />} />

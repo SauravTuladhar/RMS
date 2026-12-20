@@ -72,6 +72,21 @@ Deno.serve(async (req) => {
     return json({ error: `role must be one of ${CREATABLE_ROLES.join(', ')}` }, 400)
   }
 
+  if (role !== 'ADMIN') {
+    const { data: settings, error: settingsError } = await admin
+      .from('restaurant_settings')
+      .select('hotel_module_enabled, restaurant_module_enabled')
+      .eq('restaurant_id', callerProfile.restaurant_id)
+      .single()
+    if (settingsError || !settings) return json({ error: 'Could not load restaurant settings' }, 400)
+    if (role === 'HOTELDESK' && !settings.hotel_module_enabled) {
+      return json({ error: 'Hotel features are disabled for this restaurant' }, 400)
+    }
+    if (role !== 'HOTELDESK' && !settings.restaurant_module_enabled) {
+      return json({ error: 'Restaurant features are disabled for this restaurant' }, 400)
+    }
+  }
+
   const tempPassword = generateTempPassword()
 
   const { data: created, error: createError } = await admin.auth.admin.createUser({

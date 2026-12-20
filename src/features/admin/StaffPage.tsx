@@ -13,16 +13,30 @@ import { Switch } from '@/components/ui/switch'
 import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
+import { useSettings } from '@/hooks/useSettings'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
 import { roleLabel } from '@/lib/roleLabel'
+import type { RestaurantSettings } from '@/services/settings'
 import { createStaffLogin, listStaff, resetStaffPassword, updateStaff, type Staff } from '@/services/staff'
 
 const MIN_PASSWORD_LENGTH = 8
 
 const CREATABLE_ROLES = ['ADMIN', 'SERVICE', 'RESTRODESK', 'CHEF', 'HOTELDESK'] as const
 
+// ADMIN is always creatable; the rest belong to one module or the other, so a
+// disabled module hides it from the options (the create-staff edge function
+// enforces this server-side too -- this is just the UX-level filter).
+function isRoleCreatable(role: (typeof CREATABLE_ROLES)[number], settings: RestaurantSettings | undefined) {
+  if (role === 'ADMIN') return true
+  if (role === 'HOTELDESK') return settings?.hotel_module_enabled ?? true
+  return settings?.restaurant_module_enabled ?? true
+}
+
 function AddStaffDialog({ onSaved }: { onSaved: () => void }) {
+  const restaurantId = useRestaurantId()
+  const settingsQuery = useSettings(restaurantId)
+  const availableRoles = CREATABLE_ROLES.filter((r) => isRoleCreatable(r, settingsQuery.data))
   const [open, setOpen] = useState(false)
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -35,7 +49,7 @@ function AddStaffDialog({ onSaved }: { onSaved: () => void }) {
     setFullName('')
     setEmail('')
     setPhone('')
-    setRole('SERVICE')
+    setRole(availableRoles[0] ?? 'ADMIN')
     setCreatedCredentials(null)
   }
 
@@ -104,7 +118,7 @@ function AddStaffDialog({ onSaved }: { onSaved: () => void }) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {CREATABLE_ROLES.map((r) => (
+                    {availableRoles.map((r) => (
                       <SelectItem key={r} value={r}>
                         {roleLabel(r)}
                       </SelectItem>
@@ -126,6 +140,14 @@ function AddStaffDialog({ onSaved }: { onSaved: () => void }) {
 }
 
 function StaffEditDialog({ staff, onSaved }: { staff: Staff; onSaved: () => void }) {
+  const restaurantId = useRestaurantId()
+  const settingsQuery = useSettings(restaurantId)
+  const availableRoles = CREATABLE_ROLES.filter((r) => isRoleCreatable(r, settingsQuery.data))
+  // The staff member's current role always stays selectable even if its module is now
+  // disabled -- otherwise the Select would show blank for an existing HOTELDESK/etc. account.
+  const roleOptions: Staff['role'][] = availableRoles.some((r) => (r as string) === staff.role)
+    ? availableRoles
+    : [...availableRoles, staff.role]
   const [open, setOpen] = useState(false)
   const [fullName, setFullName] = useState(staff.full_name)
   const [phone, setPhone] = useState(staff.phone ?? '')
@@ -175,7 +197,7 @@ function StaffEditDialog({ staff, onSaved }: { staff: Staff; onSaved: () => void
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {CREATABLE_ROLES.map((r) => (
+                {roleOptions.map((r) => (
                   <SelectItem key={r} value={r}>
                     {roleLabel(r)}
                   </SelectItem>

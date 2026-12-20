@@ -161,7 +161,12 @@ the first three are also rate-limited per table/request via `enforce_rate_limit(
 via `enforce_rate_limit()`, same design as the QR-ordering RPCs above:
 
 - `get_public_hotel_info()` — returns the active restaurant's public info plus its
-  active rooms (120 calls/60s, global).
+  active rooms (120 calls/60s, global). Since `0038`, the returned jsonb also
+  includes `hotel_module_enabled`/`restaurant_module_enabled` (booleans, read from
+  that restaurant's `restaurant_settings` row — this function is `SECURITY
+  DEFINER` so it can read that staff-only table regardless of RLS, but still only
+  ever surfaces these two flags from it, nothing else), letting the public
+  booking/restaurant pages hide themselves when the corresponding module is off.
 - `check_room_availability(p_room_id, p_check_in, p_check_out)` — true if no
   non-cancelled booking overlaps the requested date range (60/60s, keyed by room).
 - `create_room_booking(p_room_id, p_check_in, p_check_out, p_guest_name, p_guest_email, p_guest_phone, p_num_guests, p_special_requests?)`
@@ -170,7 +175,14 @@ via `enforce_rate_limit()`, same design as the QR-ordering RPCs above:
   notifies HOTELDESK/ADMIN (10/300s, keyed by room). Returns the booking id,
   reference code, and price breakdown. Since `0034`, also links (or creates) a
   `customers` row by `p_guest_phone` and stamps the booking's `customer_id` — no new
-  parameter needed, since `p_guest_phone`/`p_guest_name` already existed.
+  parameter needed, since `p_guest_phone`/`p_guest_name` already existed. Since
+  `0038`, raises `'The hotel module is not enabled for this restaurant'` and makes
+  no further changes if that room's `restaurant_settings.hotel_module_enabled` is
+  `false` — checked right after the room lookup, before any date/guest-field
+  validation, mirroring the `hourly_table_charge_enabled` check in
+  `apply_table_hourly_charge` (`0036`). This is the actual enforcement boundary for
+  the module toggle on the public booking flow; hiding the booking UI on the
+  frontend when the flag is off is UX only.
 - `get_room_booking_status(p_booking_reference, p_guest_phone)` — requires **both**
   the reference and the phone number used at booking time, not the reference alone
   (20/60s, keyed by reference).

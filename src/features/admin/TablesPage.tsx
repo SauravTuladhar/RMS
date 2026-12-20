@@ -15,8 +15,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { EmptyState } from '@/components/common/EmptyState'
+import { ModuleDisabledNotice } from '@/components/common/ModuleDisabledNotice'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
+import { useModuleGuard } from '@/hooks/useModuleGuard'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
@@ -282,6 +284,7 @@ function TableQrDialog({ table, onChanged }: { table: RestaurantTable; onChanged
 
 export function AdminTablesPage() {
   const restaurantId = useRestaurantId()
+  const restaurantModuleEnabled = useModuleGuard('restaurant')
   const queryClient = useQueryClient()
   const [view, setView] = useState<'grid' | 'list'>('grid')
 
@@ -337,6 +340,8 @@ export function AdminTablesPage() {
     const activeOrder = orderByTableId.get(table.id)
     return !activeOrder || activeOrder.order_status === 'BILL_REQUESTED'
   }
+
+  if (!restaurantModuleEnabled) return <ModuleDisabledNotice module="restaurant" />
 
   return (
     <div className="flex flex-col gap-4">

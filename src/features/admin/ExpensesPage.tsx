@@ -13,10 +13,12 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { DateRangeFilter } from '@/components/common/DateRangeFilter'
 import { EmptyState } from '@/components/common/EmptyState'
+import { ModuleDisabledNotice } from '@/components/common/ModuleDisabledNotice'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatCard } from '@/components/common/StatCard'
-import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { useDateRangeFilter } from '@/hooks/useDateRangeFilter'
+import { useModuleGuard } from '@/hooks/useModuleGuard'
+import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { formatNPR } from '@/lib/currency'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
@@ -138,6 +140,7 @@ function ExpenseFormDialog({ expense, trigger, onSaved }: { expense?: Expense; t
 
 export function AdminExpensesPage() {
   const restaurantId = useRestaurantId()
+  const restaurantModuleEnabled = useModuleGuard('restaurant')
   const queryClient = useQueryClient()
   const dateFilter = useDateRangeFilter('thisMonth')
 
@@ -169,6 +172,8 @@ export function AdminExpensesPage() {
   const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0)
   const revenue = revenueQuery.data ?? 0
   const estimatedProfit = revenue - totalExpenses
+
+  if (!restaurantModuleEnabled) return <ModuleDisabledNotice module="restaurant" />
 
   return (
     <div className="flex flex-col gap-4">

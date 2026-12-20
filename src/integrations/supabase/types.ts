@@ -1667,6 +1667,7 @@ type GeneratedDatabase = {
         Row: {
           created_at: string
           currency_code: string
+          hotel_module_enabled: boolean
           hourly_table_charge_enabled: boolean
           id: string
           invoice_prefix: string
@@ -1674,6 +1675,7 @@ type GeneratedDatabase = {
           next_invoice_sequence: number
           next_order_sequence: number
           restaurant_id: string
+          restaurant_module_enabled: boolean
           service_charge_percent: number
           tax_percent: number
           updated_at: string
@@ -1682,6 +1684,7 @@ type GeneratedDatabase = {
         Insert: {
           created_at?: string
           currency_code?: string
+          hotel_module_enabled?: boolean
           hourly_table_charge_enabled?: boolean
           id?: string
           invoice_prefix?: string
@@ -1689,6 +1692,7 @@ type GeneratedDatabase = {
           next_invoice_sequence?: number
           next_order_sequence?: number
           restaurant_id: string
+          restaurant_module_enabled?: boolean
           service_charge_percent?: number
           tax_percent?: number
           updated_at?: string
@@ -1696,6 +1700,7 @@ type GeneratedDatabase = {
         Update: {
           created_at?: string
           currency_code?: string
+          hotel_module_enabled?: boolean
           hourly_table_charge_enabled?: boolean
           id?: string
           invoice_prefix?: string
@@ -1703,6 +1708,7 @@ type GeneratedDatabase = {
           next_invoice_sequence?: number
           next_order_sequence?: number
           restaurant_id?: string
+          restaurant_module_enabled?: boolean
           service_charge_percent?: number
           tax_percent?: number
           updated_at?: string

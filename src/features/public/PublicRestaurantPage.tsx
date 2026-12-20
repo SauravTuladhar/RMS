@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { EmptyState } from '@/components/common/EmptyState'
 import { PublicLayout } from '@/features/public/PublicLayout'
 import { usePublicHotelInfo } from '@/features/public/usePublicHotelInfo'
 import { usePageMeta } from '@/hooks/usePageMeta'
@@ -17,6 +18,25 @@ export function PublicRestaurantPage() {
 
   const hotelQuery = usePublicHotelInfo()
   const hotel = hotelQuery.data
+
+  if (hotel && !hotel.restaurant_module_enabled) {
+    return (
+      <PublicLayout>
+        <section className="mx-auto max-w-4xl px-4 py-16 sm:px-6">
+          <EmptyState
+            icon={UtensilsCrossed}
+            title="We don't run a restaurant here"
+            description="This property doesn't offer dining right now."
+            action={
+              <Button variant="outline" asChild>
+                <Link to="/rooms">View our rooms</Link>
+              </Button>
+            }
+          />
+        </section>
+      </PublicLayout>
+    )
+  }
 
   return (
     <PublicLayout>

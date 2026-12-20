@@ -1,10 +1,11 @@
 import { differenceInCalendarDays, format } from 'date-fns'
-import { BadgeCheck, CalendarDays, Loader2, Search, XCircle } from 'lucide-react'
+import { BadgeCheck, BedDouble, CalendarDays, Loader2, Search, XCircle } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { EmptyState } from '@/components/common/EmptyState'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -285,7 +286,24 @@ export function PublicBookingPage() {
           </Card>
         )}
 
-        {hotel && !bookingResult && (
+        {hotel && !hotel.hotel_module_enabled && (
+          <EmptyState
+            icon={BedDouble}
+            title="We don't offer rooms right now"
+            description="This property isn't taking room bookings at the moment."
+            action={
+              <Button variant="outline" asChild>
+                <Link to="/restaurant">View our restaurant</Link>
+              </Button>
+            }
+          />
+        )}
+
+        {hotel && hotel.hotel_module_enabled && hotel.rooms.length === 0 && (
+          <EmptyState icon={BedDouble} title="No rooms are listed yet" description="Please check back soon." />
+        )}
+
+        {hotel && hotel.hotel_module_enabled && hotel.rooms.length > 0 && !bookingResult && (
           <Card>
             <CardHeader>
               <CardTitle>Reservation details</CardTitle>

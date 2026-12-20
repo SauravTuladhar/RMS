@@ -14,16 +14,24 @@ import { usePublicHotelInfo } from '@/features/public/usePublicHotelInfo'
 const CURRENT_YEAR = new Date().getFullYear()
 
 const NAV_LINKS = [
-  { to: '/', label: 'Home' },
-  { to: '/rooms', label: 'Rooms' },
-  { to: '/book', label: 'Book' },
-  { to: '/restaurant', label: 'Restaurant' },
-  { to: '/menu', label: 'Menu' },
+  { to: '/', label: 'Home', module: undefined },
+  { to: '/rooms', label: 'Rooms', module: 'hotel' as const },
+  { to: '/book', label: 'Book', module: 'hotel' as const },
+  { to: '/restaurant', label: 'Restaurant', module: 'restaurant' as const },
+  { to: '/menu', label: 'Menu', module: 'restaurant' as const },
 ]
 
 export function PublicLayout({ children }: { children: ReactNode }) {
   const hotelQuery = usePublicHotelInfo()
   const hotel = hotelQuery.data
+
+  // Fails open (shows the link) while the flag is unknown, same as useModuleGuard --
+  // this hiding is UX only, the RPCs are the real enforcement boundary.
+  const navLinks = NAV_LINKS.filter((link) => {
+    if (link.module === 'hotel') return hotel?.hotel_module_enabled ?? true
+    if (link.module === 'restaurant') return hotel?.restaurant_module_enabled ?? true
+    return true
+  })
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -47,7 +55,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
           </Link>
 
           <nav className="hidden items-center gap-6 sm:flex">
-            {NAV_LINKS.map((link) => (
+            {navLinks.map((link) => (
               <Link
                 key={link.to}
                 to={link.to}
@@ -73,7 +81,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {NAV_LINKS.map((link) => (
+                {navLinks.map((link) => (
                   <DropdownMenuItem key={link.to} asChild>
                     <Link to={link.to}>{link.label}</Link>
                   </DropdownMenuItem>

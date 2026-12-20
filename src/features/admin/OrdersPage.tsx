@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { DateRangeFilter } from '@/components/common/DateRangeFilter'
 import { EmptyState } from '@/components/common/EmptyState'
+import { ModuleDisabledNotice } from '@/components/common/ModuleDisabledNotice'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { ForceCloseOrderDialog } from '@/features/admin/ForceCloseOrderDialog'
@@ -14,6 +15,7 @@ import { OrderDetailDialog } from '@/features/admin/OrderDetailDialog'
 import { ResumeHeldOrderDialog } from '@/features/admin/ResumeHeldOrderDialog'
 import { useAuth } from '@/features/auth/useAuth'
 import { useDateRangeFilter } from '@/hooks/useDateRangeFilter'
+import { useModuleGuard } from '@/hooks/useModuleGuard'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { formatNPR } from '@/lib/currency'
 import {
@@ -39,6 +41,7 @@ const TYPES: Order['order_type'][] = ['DINE_IN', 'TAKEAWAY', 'DELIVERY']
 
 export function AdminOrdersPage() {
   const restaurantId = useRestaurantId()
+  const restaurantModuleEnabled = useModuleGuard('restaurant')
   const { profile } = useAuth()
   const canManage = profile?.role === 'ADMIN'
   const queryClient = useQueryClient()
@@ -80,6 +83,8 @@ export function AdminOrdersPage() {
   const orders = ordersQuery.data ?? []
   const heldOrders = heldOrdersQuery.data ?? []
   const availableTables = (tablesQuery.data ?? []).filter((t) => t.status === 'AVAILABLE')
+
+  if (!restaurantModuleEnabled) return <ModuleDisabledNotice module="restaurant" />
 
   return (
     <div className="flex flex-col gap-4">

@@ -20,6 +20,8 @@ export interface PublicHotelInfo {
   logo_url: string | null
   hours_text: string | null
   rooms: PublicRoom[]
+  hotel_module_enabled: boolean
+  restaurant_module_enabled: boolean
 }
 
 export interface CreateBookingResult {

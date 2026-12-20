@@ -15,7 +15,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { EmptyState } from '@/components/common/EmptyState'
+import { ModuleDisabledNotice } from '@/components/common/ModuleDisabledNotice'
 import { PageHeader } from '@/components/common/PageHeader'
+import { useModuleGuard } from '@/hooks/useModuleGuard'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
@@ -110,6 +112,7 @@ function CategoryFormDialog({
 
 export function AdminCategoriesPage() {
   const restaurantId = useRestaurantId()
+  const restaurantModuleEnabled = useModuleGuard('restaurant')
   const queryClient = useQueryClient()
 
   const categoriesQuery = useQuery({
@@ -149,6 +152,8 @@ export function AdminCategoriesPage() {
   }
 
   const categories = categoriesQuery.data ?? []
+
+  if (!restaurantModuleEnabled) return <ModuleDisabledNotice module="restaurant" />
 
   return (
     <div className="flex flex-col gap-4">

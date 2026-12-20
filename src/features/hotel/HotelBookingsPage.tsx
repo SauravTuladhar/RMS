@@ -13,8 +13,10 @@ import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { EmptyState } from '@/components/common/EmptyState'
+import { ModuleDisabledNotice } from '@/components/common/ModuleDisabledNotice'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
+import { useModuleGuard } from '@/hooks/useModuleGuard'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
 import { formatNPR } from '@/lib/currency'
 import { getErrorMessage } from '@/lib/errorMessage'
@@ -327,6 +329,7 @@ function BookingCard({
 export function HotelBookingsPage() {
   const restaurantId = useRestaurantId()
   const queryClient = useQueryClient()
+  const hotelModuleEnabled = useModuleGuard('hotel')
   const [statusFilter, setStatusFilter] = useState<RoomBooking['status'] | 'ALL'>('ALL')
 
   const queryKey = bookingsQueryKey(restaurantId, statusFilter)
@@ -344,6 +347,8 @@ export function HotelBookingsPage() {
   function refresh() {
     void queryClient.invalidateQueries({ queryKey: ['hotelBookings', restaurantId] })
   }
+
+  if (!hotelModuleEnabled) return <ModuleDisabledNotice module="hotel" />
 
   return (
     <div className="flex flex-col gap-4">

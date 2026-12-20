@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { UtensilsCrossed } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/common/EmptyState'
@@ -50,17 +52,38 @@ export function PublicMenuPage() {
   })
 
   const hotelQuery = usePublicHotelInfo()
-  const restaurantId = hotelQuery.data?.restaurant_id
+  const hotel = hotelQuery.data
+  const restaurantId = hotel?.restaurant_id
+  const restaurantEnabled = hotel?.restaurant_module_enabled ?? true
 
   const menuQuery = useQuery({
     queryKey: ['publicMenu', restaurantId],
     queryFn: () => getPublicMenu(restaurantId as string),
-    enabled: Boolean(restaurantId),
+    enabled: Boolean(restaurantId) && restaurantEnabled,
   })
 
-  const isLoading = hotelQuery.isLoading || (Boolean(restaurantId) && menuQuery.isLoading)
+  const isLoading = hotelQuery.isLoading || (Boolean(restaurantId) && restaurantEnabled && menuQuery.isLoading)
   const isError = hotelQuery.isError || menuQuery.isError
   const categories = menuQuery.data?.categories ?? []
+
+  if (hotel && !hotel.restaurant_module_enabled) {
+    return (
+      <PublicLayout>
+        <section className="mx-auto max-w-4xl px-4 py-16 sm:px-6">
+          <EmptyState
+            icon={UtensilsCrossed}
+            title="We don't run a restaurant here"
+            description="This property doesn't offer dining right now."
+            action={
+              <Button variant="outline" asChild>
+                <Link to="/rooms">View our rooms</Link>
+              </Button>
+            }
+          />
+        </section>
+      </PublicLayout>
+    )
+  }
 
   return (
     <PublicLayout>

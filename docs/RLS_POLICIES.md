@@ -77,7 +77,7 @@ change — price, quantity, name, and which order/batch it belongs to cannot.
 |---|---|---|
 | `restaurants` | any active staff of that restaurant | ADMIN update only; created via `create_restaurant_and_admin()` RPC (formerly `create_restaurant_and_owner()`, pre-`0025`), never a raw insert |
 | `profiles` | self, or ADMIN of the same restaurant (RESTRODESK also gets a same-restaurant SELECT, added `0019`) | self may update own non-sensitive fields; only ADMIN may change `role`/`restaurant_id`/`is_active` (enforced by the `profiles_prevent_privilege_escalation` trigger, which blocks even a self-update of those columns) |
-| `restaurant_settings` | any active staff (service cart needs the tax %, and since `0036` the `hourly_table_charge_enabled` flag) | ADMIN only |
+| `restaurant_settings` | any active staff (service cart needs the tax %, and since `0036` the `hourly_table_charge_enabled` flag) | ADMIN only. The `hotel_module_enabled`/`restaurant_module_enabled` toggle columns added by `0037` need no new policy — the existing table-level `restaurant_settings_select`/`restaurant_settings_update` policies already cover every column on this table. Since `0038`, `get_public_hotel_info()` (`SECURITY DEFINER`, granted to `anon`) reads this table's `hotel_module_enabled`/`restaurant_module_enabled` columns directly, bypassing this staff-only SELECT policy the same way every other `SECURITY DEFINER` RPC in this file bypasses the table policy it sits in front of — it still only ever returns those two booleans, nothing else from the row |
 | `restaurant_tables` | any active staff; `anon` may read via `resolve_table_by_qr()`'s own token check (not RLS) | ADMIN direct (incl. table setup — create/edit/archive — which SERVICE/RESTRODESK never get); SERVICE/RESTRODESK change status only via the order RPCs (`create_order_with_items`, `close_table`, `hold_order_and_release_table`, `resume_held_order`, `merge_tables`, `transfer_order_table`). `occupied_at` (added `0036`) is maintained only by the `set_table_occupied_at` trigger, never written directly by any RPC or policy |
 | `table_hourly_rates` | SERVICE/RESTRODESK/ADMIN (`table_hourly_rates_select`, added `0036` — staff need to read presets at billing time) | ADMIN only (`table_hourly_rates_write`, insert/delete — no update needed, since the preset's `rate` is its own identity) |
 | `menu_categories` / `menu_items` / `menu_item_variants` / `menu_item_addons` | any active staff; **also `anon`**, restricted to `is_active`/`is_available`/not-archived rows (added `0013`, for the QR self-order menu — see below) | ADMIN only — service staff/chefs/restrodesk can never touch prices, confirming spec section 18 |
@@ -174,11 +174,19 @@ every anonymous interaction goes through a rate-limited `SECURITY DEFINER` RPC:
 - `get_public_hotel_info()` — reads the one active restaurant's public info plus
   its active rooms; no restaurant-scoping parameter at all (single-property
   deployment assumption, same simplification the public menu-read policies make).
+  Since `0038`, also reads that restaurant's `restaurant_settings` row (staff-only
+  under `restaurant_settings_select`, bypassed here since the function is
+  `SECURITY DEFINER`) to return `hotel_module_enabled`/`restaurant_module_enabled`
+  — nothing else from that table is exposed this way.
 - `check_room_availability(room_id, check_in, check_out)` — read-only overlap
   check, no write.
 - `create_room_booking(...)` — the only anonymous write path onto
   `room_bookings`; validates dates, guest fields, capacity, and date-range overlap
-  itself before inserting a `PENDING` row and notifying `HOTELDESK`/`ADMIN`.
+  itself before inserting a `PENDING` row and notifying `HOTELDESK`/`ADMIN`. Since
+  `0038`, the very first check (right after the room lookup) is that the room's
+  restaurant has `hotel_module_enabled` — if not, it raises before any of the
+  other validation runs, mirroring the `hourly_table_charge_enabled` check inside
+  `apply_table_hourly_charge` (`0036`).
 - `get_room_booking_status(booking_reference, guest_phone)` — requires **both**
   the reference and the exact phone number given at booking time, so knowing (or
   guessing) the reference alone isn't enough to see someone else's booking — the

@@ -14,6 +14,7 @@ import { HoldOrderDialog } from '@/features/service/HoldOrderDialog'
 import { MergeIntoTableDialog } from '@/features/service/MergeIntoTableDialog'
 import { useAuth } from '@/features/auth/useAuth'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
+import { useSettings } from '@/hooks/useSettings'
 import { formatNPR } from '@/lib/currency'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
@@ -26,7 +27,6 @@ import {
   requestBill,
   updateOrderItemStatus,
 } from '@/services/orders'
-import { getSettings } from '@/services/settings'
 import { closeTable, type RestaurantTable } from '@/services/tables'
 
 // Radix's Select.Item forbids an empty-string value (it's reserved for "no selection"),
@@ -58,11 +58,7 @@ export function TableOrderDialog({
     queryFn: () => listOrderForTable(table.id),
     enabled: open,
   })
-  const settingsQuery = useQuery({
-    queryKey: ['settings', restaurantId],
-    queryFn: () => getSettings(restaurantId),
-    enabled: open,
-  })
+  const settingsQuery = useSettings(restaurantId, open)
   const hourlyChargeEnabled = settingsQuery.data?.hourly_table_charge_enabled ?? false
   useEffect(() => {
     // Deliberate: resets the editable discount choice when the loaded order changes,

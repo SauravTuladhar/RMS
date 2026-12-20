@@ -101,7 +101,20 @@ export function PublicRoomsPage() {
           />
         )}
 
-        {hotel && hotel.rooms.length > 0 && (
+        {hotel && !hotel.hotel_module_enabled && (
+          <EmptyState
+            icon={BedDouble}
+            title="We don't offer rooms right now"
+            description="This property isn't taking room bookings at the moment."
+            action={
+              <Button variant="outline" asChild>
+                <Link to="/restaurant">View our restaurant</Link>
+              </Button>
+            }
+          />
+        )}
+
+        {hotel && hotel.hotel_module_enabled && hotel.rooms.length > 0 && (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             {hotel.rooms.map((room) => (
               <RoomDetailCard key={room.id} room={room} />
@@ -109,7 +122,7 @@ export function PublicRoomsPage() {
           </div>
         )}
 
-        {hotel && hotel.rooms.length === 0 && (
+        {hotel && hotel.hotel_module_enabled && hotel.rooms.length === 0 && (
           <EmptyState icon={BedDouble} title="No rooms are listed yet" description="Please check back soon." />
         )}
       </section>

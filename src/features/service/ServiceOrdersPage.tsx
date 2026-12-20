@@ -15,11 +15,11 @@ import { StatusBadge } from '@/components/common/StatusBadge'
 import { useAuth } from '@/features/auth/useAuth'
 import { useRealtimeTable } from '@/hooks/useRealtimeTable'
 import { useRestaurantId } from '@/hooks/useRestaurantId'
+import { useSettings } from '@/hooks/useSettings'
 import { formatNPR } from '@/lib/currency'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
 import { listActiveOrdersForWaiter, listHeldOrders, removeTableHourlyCharge, requestBill, updateOrderItemStatus } from '@/services/orders'
-import { getSettings } from '@/services/settings'
 import { listTables, resumeHeldOrder, type RestaurantTable } from '@/services/tables'
 
 function ResumeHeldOrderDialog({
@@ -107,7 +107,7 @@ export function ServiceOrdersPage() {
     refetchInterval: 30000,
   })
   const tablesQuery = useQuery({ queryKey: ['tables', restaurantId], queryFn: () => listTables(restaurantId) })
-  const settingsQuery = useQuery({ queryKey: ['settings', restaurantId], queryFn: () => getSettings(restaurantId) })
+  const settingsQuery = useSettings(restaurantId)
 
   useRealtimeTable(['orders', 'order_items', 'order_batches'], restaurantId, [queryKey])
 
