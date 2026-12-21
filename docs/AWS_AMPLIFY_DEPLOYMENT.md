@@ -165,7 +165,7 @@ equivalent of Vercel's auto-detected install/build/output steps.
 
 `vercel.json` sets several security response headers (`X-Content-Type-Options`,
 `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`,
-`Strict-Transport-Security`, and a `Content-Security-Policy-Report-Only` scoped to
+`Strict-Transport-Security`, and an enforcing `Content-Security-Policy` scoped to
 `https://*.supabase.co`/`wss://*.supabase.co`). This isn't required to get Amplify
 serving the app — it's **recommended, mirrors what the current Vercel deploy
 already does**, and closes the gap rather than shipping a quietly weaker Amplify
@@ -185,7 +185,7 @@ customHeaders:
         value: 'camera=(), microphone=(), geolocation=()'
       - key: 'Strict-Transport-Security'
         value: 'max-age=63072000; includeSubDomains; preload'
-      - key: 'Content-Security-Policy-Report-Only'
+      - key: 'Content-Security-Policy'
         value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';"
 ```
 
