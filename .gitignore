@@ -28,6 +28,11 @@ blob-report/
 # Generated/exported docs (e.g. Word export of the Markdown docs) -- not version-controlled
 documentation.docx
 
+# AWS Amplify build spec -- kept locally for research/analysis only (see
+# docs/AWS_AMPLIFY_DEPLOYMENT.md); this project deploys via Vercel, not Amplify,
+# so this file is not part of the actual production deploy and isn't committed.
+amplify.yml
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

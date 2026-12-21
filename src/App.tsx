@@ -1,7 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { Skeleton } from '@/components/ui/skeleton'
-import { RequireGuest, RequireNoProfileYet, RootRedirect } from '@/routes/guards'
+import { LoadingScreen, RequireGuest, RequireNoProfileYet, RootRedirect } from '@/routes/guards'
 import { ADMIN_NAV, CHEF_NAV, HOTELDESK_NAV, RESTRODESK_NAV, SERVICE_NAV } from '@/routes/navItems'
 import { RoleLayout } from '@/routes/RoleLayout'
 import { NotificationsList } from '@/components/common/NotificationsList'
@@ -58,18 +57,9 @@ const PublicMenuPage = lazy(() => import('@/features/public/PublicMenuPage').the
 
 const NotFoundPage = lazy(() => import('@/features/shared/NotFoundPage').then((m) => ({ default: m.NotFoundPage })))
 
-function RouteFallback() {
-  return (
-    <div className="flex flex-1 flex-col gap-3 p-6">
-      <Skeleton className="h-8 w-48" />
-      <Skeleton className="h-64" />
-    </div>
-  )
-}
-
 function App() {
   return (
-    <Suspense fallback={<RouteFallback />}>
+    <Suspense fallback={<LoadingScreen />}>
       <Routes>
         <Route path="/" element={<RootRedirect />} />
 

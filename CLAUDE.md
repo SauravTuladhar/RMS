@@ -55,37 +55,6 @@ domain, UI by type.
   move those into `src/hooks/` just for consistency; they're intentionally scoped to
   the feature that owns them.
 
-## Known follow-ups — not done in this pass
-
-These are known gaps, intentionally left alone during the docs/structure cleanup
-that introduced this file. Don't fix them opportunistically as a side effect of an
-unrelated change; call them out if you're asked to do a larger refactor.
-
-- **Large, multi-concern page files.** Several pages mix data-fetching, multiple
-  dialogs, and page-level layout in one file well past a few hundred lines — e.g.
-  `src/features/service/ServiceTablesPage.tsx` (839 lines) and
-  `src/features/admin/InventoryPage.tsx`. Splitting these into smaller
-  components/hooks is a real improvement but a bigger refactor with no functional
-  benefit on its own — out of scope here.
-- **Thin service-layer test coverage.** `tests/unit` covers some of `src/services/`
-  but not uniformly; most of the hotel/booking services (`hotel.ts`,
-  `publicBooking.ts`) and several restaurant services have little or no unit test
-  coverage today.
-- **Regenerating `src/integrations/supabase/types.ts`.** It's currently
-  hand-maintained to track the migrations (see
-  [DATABASE_SETUP.md](./docs/DATABASE_SETUP.md#6-regenerate-typescript-types-from-the-live-schema-optional-but-recommended)),
-  and is already slightly stale — it lists the retired `OWNER` role
-  (`export type AppRole = 'OWNER' | 'ADMIN' | 'SERVICE' | 'CHEF' | 'RESTRODESK' |
-  'HOTELDESK'`) with no annotation that it's dead, unlike the hand-written docs in
-  this repo which all flag it as retired/merged into `ADMIN` (migration `0025`).
-  Regenerate it against a live, linked Supabase project with:
-  ```bash
-  supabase gen types typescript --project-id <your-project-ref> > src/integrations/supabase/types.ts
-  ```
-  then diff the result against the current file before committing. Not done as
-  part of this pass because this session has no Supabase CLI credentials — it
-  needs a human (or an agent) with access to the linked project to run it.
-
 ## Working efficiently in this repo
 
 Project-scoped agents (`.claude/agents/`) and skills (`.claude/skills/`) encode
