@@ -25,7 +25,7 @@ import { archiveRoom, listRooms, upsertRoom, type Room } from '@/services/hotel'
 const ROOM_TYPES = ['ROOM_WITH_KITCHEN', 'ROOM_ONLY'] as const
 
 const ROOM_TYPE_LABEL: Record<(typeof ROOM_TYPES)[number], string> = {
-  ROOM_WITH_KITCHEN: 'Attached kitchen',
+  ROOM_WITH_KITCHEN: 'Attached kitchen, shared toilet',
   ROOM_ONLY: 'Room only, shared toilet',
 }
 
