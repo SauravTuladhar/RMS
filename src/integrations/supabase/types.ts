@@ -1211,6 +1211,74 @@ type GeneratedDatabase = {
           },
         ]
       }
+      order_payment_intents: {
+        Row: {
+          amount: number
+          created_payment_id: string | null
+          failure_reason: string | null
+          gateway: Database["public"]["Enums"]["payment_method"]
+          gateway_transaction_id: string | null
+          id: string
+          initiated_at: string
+          merchant_txn_id: string
+          order_id: string
+          restaurant_id: string
+          status: Database["public"]["Enums"]["gateway_payment_intent_status"]
+          verified_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_payment_id?: string | null
+          failure_reason?: string | null
+          gateway: Database["public"]["Enums"]["payment_method"]
+          gateway_transaction_id?: string | null
+          id?: string
+          initiated_at?: string
+          merchant_txn_id: string
+          order_id: string
+          restaurant_id: string
+          status?: Database["public"]["Enums"]["gateway_payment_intent_status"]
+          verified_at?: string | null
+        }
+        Update: {
+          amount?: number
+          created_payment_id?: string | null
+          failure_reason?: string | null
+          gateway?: Database["public"]["Enums"]["payment_method"]
+          gateway_transaction_id?: string | null
+          id?: string
+          initiated_at?: string
+          merchant_txn_id?: string
+          order_id?: string
+          restaurant_id?: string
+          status?: Database["public"]["Enums"]["gateway_payment_intent_status"]
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_payment_intents_created_payment_id_fkey"
+            columns: ["created_payment_id"]
+            isOneToOne: false
+            referencedRelation: "payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_payment_intents_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_payment_intents_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       orders: {
         Row: {
           cancellation_reason: string | null
@@ -1221,6 +1289,7 @@ type GeneratedDatabase = {
           customer_id: string | null
           customer_link: string | null
           customer_name: string | null
+          customer_payment_token: string | null
           discount_amount: number
           discount_id: string | null
           held_at: string | null
@@ -1258,6 +1327,7 @@ type GeneratedDatabase = {
           customer_id?: string | null
           customer_link?: string | null
           customer_name?: string | null
+          customer_payment_token?: string | null
           discount_amount?: number
           discount_id?: string | null
           held_at?: string | null
@@ -1294,6 +1364,7 @@ type GeneratedDatabase = {
           customer_id?: string | null
           customer_link?: string | null
           customer_name?: string | null
+          customer_payment_token?: string | null
           discount_amount?: number
           discount_id?: string | null
           held_at?: string | null
@@ -1434,6 +1505,7 @@ type GeneratedDatabase = {
           amount: number
           create_idempotency_key: string | null
           created_at: string
+          gateway_transaction_id: string | null
           id: string
           invoice_id: string
           method: Database["public"]["Enums"]["payment_method"]
@@ -1449,6 +1521,7 @@ type GeneratedDatabase = {
           amount: number
           create_idempotency_key?: string | null
           created_at?: string
+          gateway_transaction_id?: string | null
           id?: string
           invoice_id: string
           method: Database["public"]["Enums"]["payment_method"]
@@ -1463,6 +1536,7 @@ type GeneratedDatabase = {
           amount?: number
           create_idempotency_key?: string | null
           created_at?: string
+          gateway_transaction_id?: string | null
           id?: string
           invoice_id?: string
           method?: Database["public"]["Enums"]["payment_method"]
@@ -1823,11 +1897,80 @@ type GeneratedDatabase = {
         }
         Relationships: []
       }
+      room_booking_payment_intents: {
+        Row: {
+          amount: number
+          booking_id: string
+          created_booking_payment_id: string | null
+          failure_reason: string | null
+          gateway: Database["public"]["Enums"]["payment_method"]
+          gateway_transaction_id: string | null
+          id: string
+          initiated_at: string
+          merchant_txn_id: string
+          restaurant_id: string
+          status: Database["public"]["Enums"]["gateway_payment_intent_status"]
+          verified_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          booking_id: string
+          created_booking_payment_id?: string | null
+          failure_reason?: string | null
+          gateway: Database["public"]["Enums"]["payment_method"]
+          gateway_transaction_id?: string | null
+          id?: string
+          initiated_at?: string
+          merchant_txn_id: string
+          restaurant_id: string
+          status?: Database["public"]["Enums"]["gateway_payment_intent_status"]
+          verified_at?: string | null
+        }
+        Update: {
+          amount?: number
+          booking_id?: string
+          created_booking_payment_id?: string | null
+          failure_reason?: string | null
+          gateway?: Database["public"]["Enums"]["payment_method"]
+          gateway_transaction_id?: string | null
+          id?: string
+          initiated_at?: string
+          merchant_txn_id?: string
+          restaurant_id?: string
+          status?: Database["public"]["Enums"]["gateway_payment_intent_status"]
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "room_booking_payment_intents_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "room_bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_booking_payment_intents_created_booking_payment_id_fkey"
+            columns: ["created_booking_payment_id"]
+            isOneToOne: false
+            referencedRelation: "room_booking_payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_booking_payment_intents_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       room_booking_payments: {
         Row: {
           amount: number
           booking_id: string
           create_idempotency_key: string | null
+          gateway_transaction_id: string | null
           id: string
           method: Database["public"]["Enums"]["payment_method"]
           notes: string | null
@@ -1841,6 +1984,7 @@ type GeneratedDatabase = {
           amount: number
           booking_id: string
           create_idempotency_key?: string | null
+          gateway_transaction_id?: string | null
           id?: string
           method: Database["public"]["Enums"]["payment_method"]
           notes?: string | null
@@ -1853,6 +1997,7 @@ type GeneratedDatabase = {
           amount?: number
           booking_id?: string
           create_idempotency_key?: string | null
+          gateway_transaction_id?: string | null
           id?: string
           method?: Database["public"]["Enums"]["payment_method"]
           notes?: string | null
@@ -2232,6 +2377,17 @@ type GeneratedDatabase = {
         Args: { p_booking_id: string }
         Returns: undefined
       }
+      create_gateway_payment_intent: {
+        Args: {
+          p_amount?: number
+          p_booking_id?: string
+          p_domain: string
+          p_gateway: Database["public"]["Enums"]["payment_method"]
+          p_order_id?: string
+          p_ownership_key: string
+        }
+        Returns: Json
+      }
       create_order_with_items: {
         Args: {
           p_customer_count: number
@@ -2294,6 +2450,10 @@ type GeneratedDatabase = {
       generate_invoice: { Args: { p_order_id: string }; Returns: string }
       get_customer_order_request_status: {
         Args: { p_request_id: string; p_request_token: string }
+        Returns: Json
+      }
+      get_order_bill_for_payment: {
+        Args: { p_order_id: string; p_payment_token: string }
         Returns: Json
       }
       get_public_hotel_info: { Args: Record<PropertyKey, never>; Returns: Json }
@@ -2449,6 +2609,16 @@ type GeneratedDatabase = {
         Args: { p_name?: string; p_phone: string; p_restaurant_id: string }
         Returns: string
       }
+      verify_and_record_gateway_payment: {
+        Args: {
+          p_domain: string
+          p_failure_reason?: string
+          p_gateway_status: string
+          p_gateway_transaction_id?: string
+          p_intent_id: string
+        }
+        Returns: Json
+      }
       write_audit_log: {
         Args: {
           p_action: string
@@ -2486,6 +2656,11 @@ type GeneratedDatabase = {
         | "MAINTENANCE"
         | "MARKETING"
         | "OTHER"
+      gateway_payment_intent_status:
+        | "INITIATED"
+        | "VERIFIED"
+        | "FAILED"
+        | "EXPIRED"
       inventory_transaction_type:
         | "PURCHASE"
         | "CONSUMPTION"
@@ -2591,6 +2766,12 @@ export const Constants = {
         "MAINTENANCE",
         "MARKETING",
         "OTHER",
+      ],
+      gateway_payment_intent_status: [
+        "INITIATED",
+        "VERIFIED",
+        "FAILED",
+        "EXPIRED",
       ],
       inventory_transaction_type: [
         "PURCHASE",

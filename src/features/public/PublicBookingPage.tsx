@@ -1,10 +1,11 @@
 import { differenceInCalendarDays, format } from 'date-fns'
-import { BadgeCheck, BedDouble, CalendarDays, Loader2, Search, XCircle } from 'lucide-react'
+import { BadgeCheck, BedDouble, CalendarDays, Landmark, Loader2, Search, Wallet, XCircle } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { BankTransferInstructions } from '@/components/payments/BankTransferInstructions'
 import { EmptyState } from '@/components/common/EmptyState'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -17,10 +18,12 @@ import { usePageMeta } from '@/hooks/usePageMeta'
 import { formatNPR } from '@/lib/currency'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { logClientError } from '@/lib/logClientError'
+import { submitGatewayRedirectForm, type PaymentGateway } from '@/services/paymentGateway'
 import {
   checkRoomAvailability,
   createRoomBooking,
   getRoomBookingStatus,
+  initiateBookingGatewayPayment,
   type BookingStatusResult,
   type CreateBookingResult,
   type PublicRoom,
@@ -116,7 +119,58 @@ function BookingLookupCard() {
   )
 }
 
-function ConfirmationPanel({ result, roomName }: { result: CreateBookingResult; roomName: string }) {
+function PaymentOptions({ bookingId, guestPhone }: { bookingId: string; guestPhone: string }) {
+  const [payingGateway, setPayingGateway] = useState<PaymentGateway | null>(null)
+  const [showBankTransfer, setShowBankTransfer] = useState(false)
+
+  async function handlePay(gateway: PaymentGateway) {
+    setPayingGateway(gateway)
+    try {
+      const returnUrl = `${window.location.origin}/book/payment/callback`
+      const result = await initiateBookingGatewayPayment({ bookingId, guestPhone, gateway, returnUrl })
+      submitGatewayRedirectForm(result.redirect)
+    } catch (error) {
+      logClientError('PublicBookingPage.handlePay', error)
+      toast.error(getErrorMessage(error, 'Could not start payment'))
+      setPayingGateway(null)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm font-medium">Pay now, or pay in person on arrival</p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={() => handlePay('ESEWA')} disabled={payingGateway !== null}>
+          {payingGateway === 'ESEWA' ? <Loader2 className="animate-spin" /> : <Wallet />}
+          Pay with eSewa
+        </Button>
+        <Button variant="outline" onClick={() => handlePay('KHALTI')} disabled={payingGateway !== null}>
+          {payingGateway === 'KHALTI' ? <Loader2 className="animate-spin" /> : <Wallet />}
+          Pay with Khalti
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => setShowBankTransfer((prev) => !prev)}
+          disabled={payingGateway !== null}
+        >
+          <Landmark />
+          Bank Transfer
+        </Button>
+      </div>
+      {showBankTransfer && <BankTransferInstructions />}
+    </div>
+  )
+}
+
+function ConfirmationPanel({
+  result,
+  roomName,
+  guestPhone,
+}: {
+  result: CreateBookingResult
+  roomName: string
+  guestPhone: string
+}) {
   return (
     <Card>
       <CardHeader>
@@ -153,9 +207,11 @@ function ConfirmationPanel({ result, roomName }: { result: CreateBookingResult; 
           </div>
         </div>
 
+        <PaymentOptions bookingId={result.booking_id} guestPhone={guestPhone} />
+
         <p className="rounded-lg bg-primary/10 p-3 text-sm text-foreground">
-          Payment is made at the property when you arrive &mdash; no payment is required now. Please save your
-          booking reference and the phone number you used; you'll need both to look up your booking later.
+          Please save your booking reference and the phone number you used &mdash; you'll need both to look up your
+          booking or pay later.
         </p>
       </CardContent>
     </Card>
@@ -165,7 +221,7 @@ function ConfirmationPanel({ result, roomName }: { result: CreateBookingResult; 
 export function PublicBookingPage() {
   usePageMeta({
     title: 'Book your stay',
-    description: 'Choose your room and dates and book your stay online. Payment is made in person on arrival.',
+    description: 'Choose your room and dates and book your stay online. Pay now with eSewa or Khalti, or in person on arrival.',
   })
 
   const [searchParams] = useSearchParams()
@@ -272,7 +328,7 @@ export function PublicBookingPage() {
         <div className="flex flex-col items-center gap-2 text-center">
           <h1 className="font-heading text-3xl font-semibold sm:text-4xl">Book your stay</h1>
           <p className="max-w-lg text-muted-foreground">
-            Choose your room and dates. Payment is made in person when you arrive &mdash; nothing is charged online.
+            Choose your room and dates. You can pay online with eSewa or Khalti, or in person when you arrive.
           </p>
         </div>
 
@@ -449,7 +505,9 @@ export function PublicBookingPage() {
           </Card>
         )}
 
-        {bookingResult && selectedRoom && <ConfirmationPanel result={bookingResult} roomName={selectedRoom.name} />}
+        {bookingResult && selectedRoom && (
+          <ConfirmationPanel result={bookingResult} roomName={selectedRoom.name} guestPhone={guestPhone.trim()} />
+        )}
 
         <BookingLookupCard />
       </section>

@@ -20,14 +20,23 @@ import {
   resolveTableByQr,
   submitCustomerOrderRequest,
 } from '@/services/customerOrdering'
+import { BillPaymentPanel } from '@/features/customer/BillPaymentPanel'
+
+function sessionStorageKey(tableId: string): string {
+  return `rms:order-request:${tableId}`
+}
 
 function OrderStatusView({
   requestId,
   requestToken,
+  tableId,
+  qrToken,
   onStartNewOrder,
 }: {
   requestId: string
   requestToken: string
+  tableId: string
+  qrToken: string
   onStartNewOrder: () => void
 }) {
   const statusQuery = useQuery({
@@ -71,6 +80,14 @@ function OrderStatusView({
           <h1 className="text-xl font-semibold">Order approved!</h1>
           <p className="text-muted-foreground text-sm">Your order is on its way to the kitchen.</p>
           {result.order_status && <StatusBadge status={result.order_status} />}
+          {result.payment_token && (
+            <BillPaymentPanel
+              orderId={result.order_id!}
+              paymentToken={result.payment_token}
+              tableId={tableId}
+              qrToken={qrToken}
+            />
+          )}
         </>
       )}
 
@@ -102,7 +119,15 @@ export function CustomerOrderPage() {
   const [customerCount, setCustomerCount] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [submittedRequest, setSubmittedRequest] = useState<{ requestId: string; requestToken: string } | null>(null)
+  const [submittedRequest, setSubmittedRequest] = useState<{ requestId: string; requestToken: string } | null>(() => {
+    if (isMissingParam(tableId)) return null
+    try {
+      const raw = sessionStorage.getItem(sessionStorageKey(tableId!))
+      return raw ? JSON.parse(raw) : null
+    } catch {
+      return null
+    }
+  })
 
   const paramsValid = !isMissingParam(tableId) && !isMissingParam(qrToken)
 
@@ -125,7 +150,14 @@ export function CustomerOrderPage() {
         customerPhone: customerPhone.trim() || null,
         items: cart.toOrderItemInputs(),
       })
-      setSubmittedRequest({ requestId: result.request_id, requestToken: result.request_token })
+      const submitted = { requestId: result.request_id, requestToken: result.request_token }
+      setSubmittedRequest(submitted)
+      try {
+        sessionStorage.setItem(sessionStorageKey(tableId!), JSON.stringify(submitted))
+      } catch {
+        // sessionStorage can throw in a private window / blocked storage --
+        // the order still went through, it just won't survive a refresh.
+      }
       setCartOpen(false)
     } catch (error) {
       logClientError('CustomerOrderPage.handleSubmit', error)
@@ -160,8 +192,15 @@ export function CustomerOrderPage() {
       <OrderStatusView
         requestId={submittedRequest.requestId}
         requestToken={submittedRequest.requestToken}
+        tableId={tableId!}
+        qrToken={qrToken!}
         onStartNewOrder={() => {
           cart.clear()
+          try {
+            sessionStorage.removeItem(sessionStorageKey(tableId!))
+          } catch {
+            // ignore -- see the setItem try/catch above
+          }
           setSubmittedRequest(null)
         }}
       />

@@ -21,8 +21,11 @@ an RPC-level check, not a `discounts_select`/`discounts_write` policy change), `
 its RLS — see [the customer loyalty section](#customer-loyalty-customers) below),
 `0035` (the `signup_codes` table — see
 [the signup access control section](#signup-access-control-signup_codes) below),
-and `0036` (the `table_hourly_rates` table — see
+`0036` (the `table_hourly_rates` table — see
 [the per-hour table occupancy charge section](#per-hour-table-occupancy-charge-table_hourly_rates)
+below), and `0039` (the `room_booking_payment_intents`/`order_payment_intents`
+tables, plus a brand-new `service_role`-only trust boundary — see
+[the payment gateway section](#payment-gateway-room_booking_payment_intents--order_payment_intents)
 below).
 This document explains the *why* behind each policy group — see
 [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md#what-changed-after-0013) for what each of
@@ -94,6 +97,8 @@ change — price, quantity, name, and which order/batch it belongs to cannot.
 | `audit_logs` | ADMIN only | system only, via `write_audit_log()` |
 | `rooms` / `room_bookings` / `room_booking_payments` | HOTELDESK/ADMIN (single combined `..._all` policy per table, added `0022`) | HOTELDESK/ADMIN direct (no RPC indirection needed for staff reads/writes — see below) |
 | `signup_codes` | **nobody** — RLS enabled, zero policies (added `0035`) | **nobody** — only read, never written, from inside the `SECURITY DEFINER` `create_restaurant_and_admin()` function; see below |
+| `room_booking_payment_intents` | HOTELDESK/ADMIN (`room_booking_payment_intents_select`, added `0039`) | **nobody** at the table level, not even ADMIN — every write is via `create_gateway_payment_intent()`/`verify_and_record_gateway_payment()`, both `service_role` only (no `anon`/`authenticated` grant at all) |
+| `order_payment_intents` | RESTRODESK/ADMIN (`order_payment_intents_select`, added `0039`) | same as above — `service_role`-only RPC writes, no table-level grant to any staff role |
 
 ## Defense-in-depth triggers (beyond row visibility)
 
@@ -136,7 +141,14 @@ auditable as possible:
     `regenerate_table_qr_token()`) raises an error, same as a 404 would.
   - `get_customer_order_request_status(request_id, request_token)` additionally
     requires `request_token`, generated fresh per submission — the id alone doesn't
-    work, so one customer can never poll another's request.
+    work, so one customer can never poll another's request. Since `0039`, once
+    the linked order reaches `BILL_REQUESTED`/`COMPLETED`, this same call also
+    mints `orders.customer_payment_token` — a second, independent credential
+    (not derived from `request_token`) that the customer's browser then uses
+    to call `get_order_bill_for_payment(order_id, payment_token)` directly,
+    without needing the original request/token pair again. Both tokens are
+    random, server-generated, and checked by exact match — guessing one from
+    the other isn't possible.
   - `approve_customer_order_request()` / `reject_customer_order_request()` are
     `authenticated`-only (never granted to `anon`) and still do their own
     `is_active_staff(restaurant_id, ['SERVICE','RESTRODESK','ADMIN'])` check —
@@ -283,6 +295,50 @@ whitelist. See
 [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md#per-hour-table-occupancy-charge-0036_table_hourly_chargesql)
 and [API_DOCUMENTATION.md](./API_DOCUMENTATION.md) for the RPC signatures and
 guard conditions.
+
+## Payment gateway (`room_booking_payment_intents` / `order_payment_intents`)
+
+`0039_payment_gateway_integration.sql` adds online (eSewa/Khalti) payment for
+a hotel booking or a restaurant QR order's invoice, and with it, this schema's
+**first trust boundary that isn't `is_active_staff`**:
+
+- `room_booking_payment_intents_select` / `order_payment_intents_select` —
+  the only policies on either table, `for select to authenticated` (HOTELDESK/
+  OWNER/ADMIN and RESTRODESK/OWNER/ADMIN respectively), so staff can review a
+  stuck/failed checkout. **No insert/update/delete policy exists for anyone,
+  including ADMIN** — every write to either table happens inside
+  `create_gateway_payment_intent()` / `verify_and_record_gateway_payment()`,
+  which run `SECURITY DEFINER` and bypass these SELECT-only policies the same
+  way every other RPC in this file bypasses the table policy it sits in front
+  of.
+- Those two RPCs are themselves `revoke`d from `public`, `anon`, and
+  `authenticated`, and `grant`ed **only to `service_role`**. This is new:
+  every other `SECURITY DEFINER` RPC in this schema re-derives the caller's
+  role from `profiles`/`auth.uid()` via `is_active_staff` and trusts nothing
+  about who's calling; these two instead trust *no one* except whoever holds
+  the project's service-role secret — there is no signed-in user, staff or
+  anonymous, for whom `auth.uid()` or `is_active_staff` would even mean
+  anything inside them, since they're designed to be called only from a
+  trusted Edge Function talking to the gateway server-to-server, never from
+  the browser client. The `revoke`/`grant` pair *is* the authorization check
+  here, not a substitute for a missing one.
+- The two tables' rows are still fully tenant-scoped (`restaurant_id`, FK'd to
+  `restaurants`/`room_bookings`/`orders`) and the two RPCs still re-derive
+  every financial amount fresh from `room_booking_payments`/`payments` rather
+  than trusting anything passed in — the service-role grant removes the "is
+  this caller even allowed to invoke this function" check, not the "is this
+  amount/ownership actually correct" one.
+- The one `anon`-reachable addition, `get_order_bill_for_payment(p_order_id,
+  p_payment_token)`, follows the exact same pattern as every other anon RPC in
+  this file: no table policy grants it anything, it does its own token check
+  (`orders.customer_payment_token`) and is rate-limited via
+  `enforce_rate_limit()`. See
+  [the QR self-ordering anonymous access section](#anonymous-access-qr-self-ordering)
+  above for where that token comes from.
+
+See [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md#payment-gateway-integration-0039_payment_gateway_integrationsql)
+and [API_DOCUMENTATION.md](./API_DOCUMENTATION.md#payment-gateway-rpcs-0039_payment_gateway_integrationsql)
+for the table shapes and RPC signatures.
 
 ## Cross-restaurant isolation
 

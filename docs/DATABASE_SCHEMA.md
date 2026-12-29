@@ -177,7 +177,8 @@ right now" from git history each time, here's where each one currently stands:
 | `process_refund` | `0015` (adds FRONTDESK) |
 | `record_payment` | `0034` (credits the order's linked customer via `add_customer_spend`; FRONTDESK/RESTRODESK access from `0015` unchanged) |
 | `record_purchase` | `0015` (adds FRONTDESK) |
-| `resolve_table_by_qr`, `get_customer_order_request_status` | `0016` (adds rate limiting) |
+| `resolve_table_by_qr` | `0016` (adds rate limiting) |
+| `get_customer_order_request_status` | superseded by `0039`, see below |
 | `submit_customer_order_request` | `0034` (adds optional `p_customer_phone`; the only RPC in this schema whose signature changed via drop + recreate rather than body-only `create or replace` — see the Customer loyalty section below) |
 | `approve_customer_order_request` | `0034` (links the resulting order to a customer by phone, if one was captured) |
 | `reject_customer_order_request` | `0014` |
@@ -185,6 +186,8 @@ right now" from git history each time, here's where each one currently stands:
 | `record_room_booking_payment` | `0034` (credits the booking's linked customer via `add_customer_spend`) |
 | `get_public_hotel_info` | `0038` (also returns `hotel_module_enabled`/`restaurant_module_enabled`; `0031`'s `image_url`/`hours_text` fields unchanged) |
 | `get_public_menu` | `0032` — new |
+| `get_customer_order_request_status` | `0039` (mints/returns `orders.customer_payment_token` once the linked order reaches `BILL_REQUESTED`/`COMPLETED`; signature unchanged since `0016`, rate limiting unchanged) |
+| `create_gateway_payment_intent`, `verify_and_record_gateway_payment`, `get_order_bill_for_payment` | `0039` — new; the first two are `service_role`-only (never `anon`/`authenticated`) |
 | `notify_expired_holds` | `0030` — new, run by `pg_cron` every 5 minutes, never called by the client |
 | `upsert_customer_visit`, `add_customer_spend`, `link_order_to_customer` | `0033` — new; the first two are internal helpers with no client grant (same style as `write_audit_log`/`recompute_order_totals`) |
 | `is_active_staff`, `current_restaurant_id`, `current_role`, `set_updated_at`, `write_audit_log`, `insert_priced_order_items` | `0008`/`0009`/`0004`/`0005` — defined once, never redefined |
@@ -214,6 +217,7 @@ column, and `created_at`/`updated_at timestamptz` columns kept current by the sh
 | `customer_order_request_status` | `PENDING`, `APPROVED`, `REJECTED` (added `0013`) |
 | `room_type` | `ROOM_WITH_KITCHEN`, `ROOM_ONLY` (added `0022`) |
 | `booking_status` | `PENDING`, `CONFIRMED`, `CHECKED_IN`, `CHECKED_OUT`, `CANCELLED` (added `0022`) |
+| `gateway_payment_intent_status` | `INITIATED`, `VERIFIED`, `FAILED`, `EXPIRED` (added `0039`) |
 
 ### SERVICE / RESTRODESK roles (renamed `0023`, formerly WAITER / FRONTDESK)
 
@@ -570,6 +574,138 @@ so the public site has a way to learn these flags at all — nothing else on
 `restaurant_settings` is exposed this way. `restaurant_module_enabled` still
 has no enforcing RPC yet; that remains for a later migration.
 
+### What changed after `0038`
+
+- **`0039_payment_gateway_integration.sql`** — payment-gateway support (eSewa/
+  Khalti; bank transfer needs no schema, it's already just a `payment_method`
+  value) for both the public hotel booking site and the restaurant QR
+  self-order flow. See the dedicated
+  [Payment gateway integration](#payment-gateway-integration-0039_payment_gateway_integrationsql)
+  section below.
+
 See [RLS_POLICIES.md](./RLS_POLICIES.md) for who can read/write each table, and
 [DATABASE_SETUP.md](./DATABASE_SETUP.md) for how to stand this schema up on a real
 Supabase project.
+
+## Payment gateway integration (`0039_payment_gateway_integration.sql`)
+
+Lets a guest pay a hotel booking or a restaurant QR self-order's invoice online
+(eSewa/Khalti) instead of only in person. No change to the `payment_method`
+enum — it already has `ESEWA`/`KHALTI`/`BANK_TRANSFER`/`CASH`/`CARD`/`OTHER`
+(`0001`). The design mirrors this schema's existing anon-ownership-token
+pattern (`request_token`, `booking_reference` + `guest_phone`) rather than
+inventing a new one, and adds a brand-new trust boundary: two RPCs reachable
+**only by the `service_role`**, called from the `gateway-payment-initiate`/
+`gateway-payment-verify` Edge Functions, which talk to the gateway
+server-to-server and hold the service-role key — never from the browser
+client directly.
+
+- **`gateway_payment_intent_status`** — new enum, `('INITIATED', 'VERIFIED',
+  'FAILED', 'EXPIRED')`. `EXPIRED` isn't set by anything yet (no scheduled
+  sweep exists for stale intents in this migration, unlike `HOLD_EXPIRED`'s
+  `notify_expired_holds()`); it's reserved for a future one.
+- **`room_booking_payments.gateway_transaction_id`** / **`payments.gateway_transaction_id`**
+  — nullable `text`, each with a partial unique index on
+  `(restaurant_id, gateway_transaction_id) where gateway_transaction_id is not
+  null`, so the same gateway receipt can never be recorded twice within a
+  restaurant.
+- **`orders.customer_payment_token`** — nullable `text`, unique (partial index
+  `where customer_payment_token is not null`). The restaurant-side equivalent
+  of `room_bookings.guest_phone`/`booking_reference`: the QR-ordering
+  customer's browser's proof that it's allowed to pay *this* order's invoice
+  online. Minted by `get_customer_order_request_status()` (see below) the
+  first time it's polled after the linked order reaches
+  `BILL_REQUESTED`/`COMPLETED` — never by any RPC the browser calls directly.
+- **`room_booking_payment_intents`** — one row per gateway checkout attempt
+  against a booking: `restaurant_id`, `booking_id` (→ `room_bookings`, `on
+  delete cascade`), `gateway` (`payment_method`, checked to be `ESEWA` or
+  `KHALTI`), `amount`, `status` (`gateway_payment_intent_status`,
+  default `INITIATED`), `merchant_txn_id` (unique, server-generated — what the
+  gateway echoes back on redirect), `gateway_transaction_id`,
+  `failure_reason`, `created_booking_payment_id` (→ `room_booking_payments`,
+  `on delete set null`, filled in once `VERIFIED`), `initiated_at`,
+  `verified_at`. RLS enabled; the only policy is a `select` for `authenticated`
+  staff (`HOTELDESK`/`OWNER`/`ADMIN`) — no insert/update/delete policy for
+  anyone, since every write goes through the service-role-only RPCs below.
+- **`order_payment_intents`** — the restaurant-order mirror of the above:
+  `order_id` (→ `orders`, `on delete cascade`) instead of `booking_id`,
+  `created_payment_id` (→ `payments`, `on delete set null`) instead of
+  `created_booking_payment_id`, otherwise identical shape. `select` policy for
+  `authenticated` staff (`RESTRODESK`/`OWNER`/`ADMIN`).
+- **`create_gateway_payment_intent(p_domain, p_ownership_key, p_gateway,
+  p_booking_id?, p_order_id?, p_amount?)`** — **`service_role` only**
+  (`revoke`d from `public`/`anon`/`authenticated`, `grant`ed only to
+  `service_role`); since only a trusted Edge Function holding the
+  service-role key can reach it at all, the grant itself is this function's
+  authorization check, unlike every other `SECURITY DEFINER` RPC in this
+  schema which re-derives the caller's role via `is_active_staff`. Validates
+  `p_gateway` is `ESEWA`/`KHALTI` and `p_domain` is `hotel_booking`/
+  `restaurant_order`, then: for `hotel_booking`, looks up the booking by
+  `p_booking_id`, checks `p_ownership_key` against `guest_phone` (one generic
+  error for either "not found" or "phone mismatch," so neither case leaks
+  which failed), and computes the amount still owed fresh from
+  `room_booking_payments` (never trusts `p_amount`); for `restaurant_order`,
+  looks up the order by `p_order_id`, checks `p_ownership_key` against
+  `orders.customer_payment_token`, finds its invoice (raising `'No invoice yet
+  for this order'` if none exists yet), and computes the amount still owed
+  fresh from `payments`. Either way, inserts an `INITIATED` intent row with a
+  fresh `merchant_txn_id`, writes a `GATEWAY_PAYMENT_INITIATED` audit log
+  entry, and returns `{intent_id, merchant_txn_id, gateway, amount,
+  restaurant_id}` for the Edge Function to build the gateway redirect URL.
+  Note: the parameter order isn't the domain/booking/order/ownership/gateway/
+  amount order you might expect from reading the feature request top to
+  bottom — Postgres requires every parameter after one with a `default` to
+  also have a `default`, so the three required parameters
+  (`p_domain`, `p_ownership_key`, `p_gateway`) are declared first and the
+  three optional ones (`p_booking_id`, `p_order_id`, `p_amount`) last (the
+  same constraint documented for `create_restaurant_and_admin` in `0035`).
+  Invisible to the caller either way, since the Edge Function dispatches by
+  named parameters.
+- **`verify_and_record_gateway_payment(p_domain, p_intent_id, p_gateway_status,
+  p_gateway_transaction_id?, p_failure_reason?)`** — **`service_role` only**,
+  same revoke/grant shape as above. Called only after the Edge Function has
+  independently verified the gateway's callback/receipt server-to-server;
+  `p_gateway_status` (`'SUCCESS'`/`'FAILED'`) is what that Edge Function
+  concluded, not a raw passthrough of anything the browser sent. Idempotent:
+  looks the intent up by `p_intent_id` `for update` and, if already
+  `VERIFIED`, returns the prior result immediately rather than re-processing
+  — the same "look up and short-circuit" shape `record_payment` uses for its
+  own idempotency key, just keyed by the intent id, which is then passed
+  straight through as `create_idempotency_key` on the real payment insert. On
+  `'FAILED'`, flips the intent to `FAILED` with `failure_reason` and writes a
+  `GATEWAY_PAYMENT_FAILED` audit log entry. On `'SUCCESS'`: for
+  `hotel_booking`, re-derives the booking fresh (never trusts the intent's
+  stored amount alone — re-sums `room_booking_payments` and raises if the
+  intent's amount would now exceed the remaining balance), inserts a
+  `room_booking_payments` row (`method` = the intent's gateway,
+  `reference_number`/`gateway_transaction_id` = `p_gateway_transaction_id`,
+  `received_by` = `null`, `create_idempotency_key` = `p_intent_id`), flips
+  `room_bookings.payment_status` exactly as `record_room_booking_payment`
+  does, credits `add_customer_spend`, and marks the intent `VERIFIED`; for
+  `restaurant_order`, duplicates `record_payment`'s entire current (`0034`)
+  body after its own payment insert — invoice/order status flip, inventory
+  deduction via `deduct_inventory_for_order` once fully paid, the
+  `PAYMENT_RECORDED` notification, `add_customer_spend` — against a payment
+  row inserted the same way. Writes a `GATEWAY_PAYMENT_VERIFIED` audit log
+  entry either way and returns `{success: true, payment_id}` (or `{success:
+  false}` on the `FAILED` path).
+- **`get_customer_order_request_status`** — body-only change (signature
+  unchanged since `0016`: `(p_request_id uuid, p_request_token text)`). Once
+  the linked order's status reaches `BILL_REQUESTED`/`COMPLETED`, mints
+  `orders.customer_payment_token` the first time this is polled after that
+  point (the `select` on `orders` is now `for update` so a concurrent poll
+  can't mint two tokens for the same order) and returns it as `payment_token`
+  in the response jsonb (`null` if the order hasn't reached that state yet, or
+  if the request has no linked order at all — a `REJECTED`/still-`PENDING`
+  request, exactly as before). Every other existing field/behavior is
+  unchanged.
+- **`get_order_bill_for_payment(p_order_id, p_payment_token)`** — new `anon`,
+  rate-limited (60 calls/60s, keyed by `p_order_id`) RPC backing the
+  customer's online-payment page. Validates `p_payment_token` against
+  `orders.customer_payment_token` (generic error on mismatch, same pattern as
+  every other anon ownership check in this schema). Returns
+  `{status: 'AWAITING_INVOICE'}` if no invoice exists yet for the order, else
+  `{status, invoice_id, invoice_number, total_amount, amount_paid,
+  balance_due, order_status}` (`status`/`order_status` are the invoice's
+  `payment_status`/the order's `order_status`, `amount_paid` is a fresh sum of
+  `payments.amount` for that invoice).

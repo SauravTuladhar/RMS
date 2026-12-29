@@ -1,5 +1,12 @@
 import { supabase } from '@/integrations/supabase/client'
 import type { RoomType } from '@/integrations/supabase/types'
+import {
+  initiateGatewayPayment,
+  verifyGatewayPayment,
+  type InitiateGatewayPaymentResult,
+  type PaymentGateway,
+  type VerifyGatewayPaymentResult,
+} from '@/services/paymentGateway'
 
 export interface PublicRoom {
   id: string
@@ -92,4 +99,32 @@ export async function getRoomBookingStatus(bookingReference: string, guestPhone:
   })
   if (error) throw error
   return data as unknown as BookingStatusResult
+}
+
+export async function initiateBookingGatewayPayment(input: {
+  bookingId: string
+  guestPhone: string
+  gateway: PaymentGateway
+  returnUrl: string
+}): Promise<InitiateGatewayPaymentResult> {
+  return initiateGatewayPayment({
+    domain: 'hotel_booking',
+    bookingId: input.bookingId,
+    ownershipKey: input.guestPhone,
+    gateway: input.gateway,
+    returnUrl: input.returnUrl,
+  })
+}
+
+export async function verifyBookingGatewayPayment(input: {
+  intentId: string
+  gateway: PaymentGateway
+  rawParams: Record<string, string>
+}): Promise<VerifyGatewayPaymentResult> {
+  return verifyGatewayPayment({
+    domain: 'hotel_booking',
+    intentId: input.intentId,
+    gateway: input.gateway,
+    rawParams: input.rawParams,
+  })
 }

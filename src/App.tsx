@@ -45,6 +45,9 @@ const ChefOrdersPage = lazy(() => import('@/features/chef/ChefOrdersPage').then(
 const ChefCompletedPage = lazy(() => import('@/features/chef/ChefCompletedPage').then((m) => ({ default: m.ChefCompletedPage })))
 
 const CustomerOrderPage = lazy(() => import('@/features/customer/CustomerOrderPage').then((m) => ({ default: m.CustomerOrderPage })))
+const OrderPaymentCallbackPage = lazy(() =>
+  import('@/features/customer/OrderPaymentCallbackPage').then((m) => ({ default: m.OrderPaymentCallbackPage })),
+)
 
 const HotelDashboardPage = lazy(() => import('@/features/hotel/HotelDashboardPage').then((m) => ({ default: m.HotelDashboardPage })))
 const HotelRoomsPage = lazy(() => import('@/features/hotel/HotelRoomsPage').then((m) => ({ default: m.HotelRoomsPage })))
@@ -52,6 +55,9 @@ const HotelBookingsPage = lazy(() => import('@/features/hotel/HotelBookingsPage'
 
 const PublicRoomsPage = lazy(() => import('@/features/public/PublicRoomsPage').then((m) => ({ default: m.PublicRoomsPage })))
 const PublicBookingPage = lazy(() => import('@/features/public/PublicBookingPage').then((m) => ({ default: m.PublicBookingPage })))
+const BookingPaymentCallbackPage = lazy(() =>
+  import('@/features/public/BookingPaymentCallbackPage').then((m) => ({ default: m.BookingPaymentCallbackPage })),
+)
 const PublicRestaurantPage = lazy(() => import('@/features/public/PublicRestaurantPage').then((m) => ({ default: m.PublicRestaurantPage })))
 const PublicMenuPage = lazy(() => import('@/features/public/PublicMenuPage').then((m) => ({ default: m.PublicMenuPage })))
 
@@ -97,9 +103,11 @@ function App() {
           }
         />
         <Route path="/order/:tableId/:qrToken" element={<CustomerOrderPage />} />
+        <Route path="/order-payment/callback" element={<OrderPaymentCallbackPage />} />
 
         <Route path="/rooms" element={<PublicRoomsPage />} />
         <Route path="/book" element={<PublicBookingPage />} />
+        <Route path="/book/payment/callback" element={<BookingPaymentCallbackPage />} />
         <Route path="/restaurant" element={<PublicRestaurantPage />} />
         <Route path="/menu" element={<PublicMenuPage />} />
 

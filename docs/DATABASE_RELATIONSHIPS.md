@@ -21,13 +21,15 @@ restaurants
   │         └─ recipes ──► inventory_ingredients ◄── purchases ◄── suppliers
   └─ discounts
   └─ orders                     ── customer_id → customers (nullable, added 0033)
+  │         └─ order_payment_intents (gateway checkouts, added 0039 — see below)
   └─ notifications       (related_booking_id → room_bookings, added 0022)
   └─ expenses
   └─ audit_logs
   └─ client_error_logs   (restaurant_id nullable — unresolvable for some anon/QR errors)
   └─ rooms                      (hotel module, added 0022)
   │    └─ room_bookings         ── customer_id → customers (nullable, added 0033)
-  │         └─ room_booking_payments
+  │         ├─ room_booking_payments
+  │         └─ room_booking_payment_intents (gateway checkouts, added 0039 — see below)
   └─ customers                  (loyalty module, added 0033 — see below)
   └─ table_hourly_rates         (hourly table charge presets, added 0036 — see below)
 ```
@@ -161,6 +163,10 @@ Key relationships enforced by foreign keys + constraints, not just application l
 - `room_booking_payments.booking_id → room_bookings.id` (`on delete cascade`).
 - `notifications.related_booking_id → room_bookings.id` (`on delete set null`).
 - `room_bookings.customer_id → customers.id` (`on delete set null`, added `0033`).
+- `room_booking_payment_intents.booking_id → room_bookings.id` (`on delete
+  cascade`, added `0039`); `room_booking_payment_intents.created_booking_payment_id
+  → room_booking_payments.id` (`on delete set null`) — see
+  [Payment gateway integration](#payment-gateway-integration) below.
 
 - `orders.table_id → restaurant_tables.id`, but only for `DINE_IN` orders
   (`check (order_type = 'DINE_IN' or table_id is null)`).
@@ -179,6 +185,10 @@ Key relationships enforced by foreign keys + constraints, not just application l
 - `invoices.order_id` is `unique` — exactly one invoice per order, ever (re-issuing
   isn't modeled as a new row; a correction would be a future "credit note" feature).
 - `payments.invoice_id → invoices.id`, many payments per invoice (partial/split).
+- `order_payment_intents.order_id → orders.id` (`on delete cascade`, added
+  `0039`); `order_payment_intents.created_payment_id → payments.id` (`on
+  delete set null`) — see
+  [Payment gateway integration](#payment-gateway-integration) below.
 - `payment_refunds.payment_id → payments.id` — a refund always traces back to the
   specific payment it reverses, not just "the invoice."
 
@@ -238,6 +248,61 @@ below). See
 [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md#per-hour-table-occupancy-charge-0036_table_hourly_chargesql)
 and [RLS_POLICIES.md](./RLS_POLICIES.md#per-hour-table-occupancy-charge-table_hourly_rates)
 for the table shape and policies.
+
+## Payment gateway integration
+
+`room_booking_payment_intents` / `order_payment_intents` (added
+`0039_payment_gateway_integration.sql`) sit in front of
+`room_booking_payments` / `payments` respectively, recording a gateway
+checkout attempt (eSewa/Khalti) before the real payment row ever exists:
+
+```
+room_bookings ──┐                                  orders ──┐
+                 │  create_gateway_payment_intent()          │  create_gateway_payment_intent()
+                 ▼  [service_role only]                      ▼  [service_role only]
+room_booking_payment_intents (INITIATED,            order_payment_intents (INITIATED,
+  merchant_txn_id)                                     merchant_txn_id)
+                 │  verify_and_record_gateway_payment()       │  verify_and_record_gateway_payment()
+                 │  [service_role only]                       │  [service_role only]
+        ┌────────┴────────┐                          ┌────────┴────────┐
+        ▼                 ▼                          ▼                 ▼
+    FAILED           VERIFIED                    FAILED           VERIFIED
+                          │  created_booking_payment_id →                │  created_payment_id →
+                          ▼  room_booking_payments.id                    ▼  payments.id
+                 room_booking_payments                             payments
+                          │  (same payment_status flip as                │  (same payment_status flip +
+                          │   record_room_booking_payment)                │   order-completion side effects
+                          ▼                                               ▼  as record_payment, 0034)
+                 room_bookings.payment_status                      invoices.payment_status
+```
+
+Both intent tables carry their own `restaurant_id` (not just reachable via
+`booking_id`/`order_id`) for the same reason every other table in this schema
+does — direct, join-free tenant scoping for the two new RLS `select`
+policies. `merchant_txn_id` is `unique` and server-generated
+(`encode(extensions.gen_random_bytes(16), 'hex')`), the value the gateway
+echoes back on redirect. `p_intent_id` (the intent's own `id`) is reused as
+`create_idempotency_key` on the real `room_booking_payments`/`payments` insert
+once `VERIFIED` — the same idempotency column every other payment path in
+this schema already has, just populated from the intent id instead of a
+client-supplied key, since the "client" here is a trusted Edge Function, not
+a browser that could retry with a fresh key of its own.
+
+`orders.customer_payment_token` (also added `0039`) has no FK of its own — it's
+a plain random credential, minted by `get_customer_order_request_status()`
+once an order reaches `BILL_REQUESTED`/`COMPLETED`, that `create_gateway_payment_intent`
+and `get_order_bill_for_payment` both check by exact match against
+`p_ownership_key`/`p_payment_token`. It plays the same "ownership key" role
+for a restaurant order that `room_bookings.guest_phone` already played for a
+hotel booking — `create_gateway_payment_intent`'s hotel-booking branch reuses
+`guest_phone` directly rather than minting a new token, since that credential
+already existed.
+
+See [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md#payment-gateway-integration-0039_payment_gateway_integrationsql)
+and [RLS_POLICIES.md](./RLS_POLICIES.md#payment-gateway-room_booking_payment_intents--order_payment_intents)
+for the table shapes and policies, and
+[API_DOCUMENTATION.md](./API_DOCUMENTATION.md#payment-gateway-rpcs-0039_payment_gateway_integrationsql)
+for the RPC signatures.
 
 ## Menu pricing vs. historical invoices
 

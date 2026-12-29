@@ -1,6 +1,13 @@
 import { supabase } from '@/integrations/supabase/client'
 import type { OrderItemInput } from '@/services/orders'
 import type { TableStatus, OrderStatus, CustomerOrderRequestStatus } from '@/integrations/supabase/types'
+import {
+  initiateGatewayPayment,
+  verifyGatewayPayment,
+  type InitiateGatewayPaymentResult,
+  type PaymentGateway,
+  type VerifyGatewayPaymentResult,
+} from '@/services/paymentGateway'
 
 export interface ResolvedTable {
   restaurant_id: string
@@ -16,7 +23,20 @@ export interface CustomerOrderRequestStatusResult {
   rejection_reason: string | null
   order_id: string | null
   order_status: OrderStatus | null
+  payment_token: string | null
 }
+
+export type OrderBillForPayment =
+  | { status: 'AWAITING_INVOICE' }
+  | {
+      status: string
+      invoice_id: string
+      invoice_number: string
+      total_amount: number
+      amount_paid: number
+      balance_due: number
+      order_status: string
+    }
 
 export async function resolveTableByQr(tableId: string, qrToken: string): Promise<ResolvedTable> {
   const { data, error } = await supabase.rpc('resolve_table_by_qr', { p_table_id: tableId, p_qr_token: qrToken })
@@ -54,6 +74,43 @@ export async function getCustomerOrderRequestStatus(
   })
   if (error) throw error
   return data as unknown as CustomerOrderRequestStatusResult
+}
+
+export async function getOrderBillForPayment(orderId: string, paymentToken: string): Promise<OrderBillForPayment> {
+  const { data, error } = await supabase.rpc('get_order_bill_for_payment', {
+    p_order_id: orderId,
+    p_payment_token: paymentToken,
+  })
+  if (error) throw error
+  return data as unknown as OrderBillForPayment
+}
+
+export async function initiateOrderGatewayPayment(input: {
+  orderId: string
+  paymentToken: string
+  gateway: PaymentGateway
+  returnUrl: string
+}): Promise<InitiateGatewayPaymentResult> {
+  return initiateGatewayPayment({
+    domain: 'restaurant_order',
+    orderId: input.orderId,
+    ownershipKey: input.paymentToken,
+    gateway: input.gateway,
+    returnUrl: input.returnUrl,
+  })
+}
+
+export async function verifyOrderGatewayPayment(input: {
+  intentId: string
+  gateway: PaymentGateway
+  rawParams: Record<string, string>
+}): Promise<VerifyGatewayPaymentResult> {
+  return verifyGatewayPayment({
+    domain: 'restaurant_order',
+    intentId: input.intentId,
+    gateway: input.gateway,
+    rawParams: input.rawParams,
+  })
 }
 
 export { listCategories, listMenuItemsWithOptions } from '@/services/menu'

@@ -11,8 +11,10 @@ logging), `0022_hotel_rooms_and_bookings.sql` (the hotel/room-booking RPCs below
 `0028` (discount authorization), `0030` (scheduled hold-expiry sweep — not a client
 RPC, see [Scheduled jobs](#scheduled-jobs) below), `0032` (public menu RPC),
 `0033_customers.sql`/`0034_customer_visit_linking.sql` (the customer-loyalty RPCs
-below), and `0036_table_hourly_charge.sql` (the per-hour table occupancy charge
-RPCs below; also redefines `recompute_order_totals`/`generate_invoice` body-only)
+below), `0036_table_hourly_charge.sql` (the per-hour table occupancy charge
+RPCs below; also redefines `recompute_order_totals`/`generate_invoice` body-only),
+and `0039_payment_gateway_integration.sql` (the payment-gateway RPCs below;
+also redefines `get_customer_order_request_status` body-only)
 (`0011`/`0014` reconcile the `FRONTDESK` role into several of these but
 introduce no new RPC — see
 [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md#what-changed-after-0013); `0023` renamed
@@ -143,7 +145,19 @@ the first three are also rate-limited per table/request via `enforce_rate_limit(
   [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md#customer-loyalty--repeat-visits-0033_customerssql-0034_customer_visit_linkingsql)
   for why that distinction matters here).
 - `get_customer_order_request_status(request_id, request_token)` — what the
-  customer's live status page polls; requires the token, not just the id.
+  customer's live status page polls; requires the token, not just the id. Since
+  `0039`, also mints and returns `orders.customer_payment_token` (as
+  `payment_token` in the response jsonb) the first time this is polled after
+  the linked order reaches `BILL_REQUESTED`/`COMPLETED` — see
+  [Payment gateway RPCs](#payment-gateway-rpcs-0039_payment_gateway_integrationsql)
+  below. `null` if the order hasn't reached that state yet, or if the request
+  has no linked order at all (a `REJECTED`/still-`PENDING` request), same as
+  every other field here when there's nothing to report.
+- `get_order_bill_for_payment(p_order_id, p_payment_token)` — added `0039`,
+  rate-limited 60/60s keyed by `p_order_id`. Backs the customer's
+  online-payment page with the current invoice balance; see
+  [Payment gateway RPCs](#payment-gateway-rpcs-0039_payment_gateway_integrationsql)
+  below.
 - `log_client_error(context, message, stack?, url?, user_agent?, extra?)` — added in
   `0017`. Lets the anonymous customer page (and every authenticated page, via the
   frontend's `ErrorBoundary`/catch blocks) record a failure to `client_error_logs`,
@@ -187,6 +201,78 @@ via `enforce_rate_limit()`, same design as the QR-ordering RPCs above:
   the reference and the phone number used at booking time, not the reference alone
   (20/60s, keyed by reference).
 
+## Payment gateway RPCs (`0039_payment_gateway_integration.sql`)
+
+Online payment (eSewa/Khalti) for a hotel booking or a restaurant QR
+self-order's invoice. `BANK_TRANSFER`/`CASH`/`CARD`/`OTHER` need no new RPC —
+those still only ever go through `record_payment`/`record_room_booking_payment`
+as before. **Two of the three new RPCs here are `service_role`-only** — the
+first new trust boundary in this schema that isn't `is_active_staff`: they are
+called from the `gateway-payment-initiate`/`gateway-payment-verify` Edge
+Functions (see below), which hold the service-role key and talk to the
+gateway server-to-server — never `supabase.rpc()`'d from the browser. The
+third is a normal rate-limited `anon` RPC, listed above under the anonymous
+RPCs.
+
+- **`create_gateway_payment_intent(p_domain, p_ownership_key, p_gateway, p_booking_id?, p_order_id?, p_amount?)`**
+  — **`service_role` only** (`revoke`d from `public`/`anon`/`authenticated`,
+  `grant`ed only to `service_role`). `p_domain` is `'hotel_booking'` or
+  `'restaurant_order'`; `p_gateway` must be `'ESEWA'` or `'KHALTI'`.
+  `p_ownership_key` is the booking's `guest_phone` (hotel) or the order's
+  `customer_payment_token` (restaurant) — whatever the guest's own
+  browser/session already proved it holds before the Edge Function was ever
+  called. `p_amount` is accepted but never trusted: the real amount is always
+  the booking's/invoice's current balance, recomputed fresh from
+  `room_booking_payments`/`payments`. Inserts an `INITIATED` row into
+  `room_booking_payment_intents`/`order_payment_intents` with a fresh,
+  server-generated `merchant_txn_id`, writes a `GATEWAY_PAYMENT_INITIATED`
+  audit log entry, and returns `{intent_id, merchant_txn_id, gateway, amount,
+  restaurant_id}` for the Edge Function to build the gateway redirect URL
+  with. Note the declared parameter order isn't domain/booking/order/
+  ownership/gateway/amount — Postgres requires every parameter after one with
+  a default to also have a default, so the three required parameters come
+  first and the three optional ones last (same constraint documented for
+  `create_restaurant_and_admin` in `0035`); invisible to the caller either
+  way, since the Edge Function dispatches by named parameters.
+- **`verify_and_record_gateway_payment(p_domain, p_intent_id, p_gateway_status, p_gateway_transaction_id?, p_failure_reason?)`**
+  — **`service_role` only**, same revoke/grant shape. Called only after the
+  Edge Function has independently verified the gateway's callback/receipt
+  server-to-server — `p_gateway_status` (`'SUCCESS'`/`'FAILED'`) is what that
+  verification concluded, not a raw passthrough of anything the browser sent.
+  Idempotent: looks the intent up by `p_intent_id` (`for update`) and, if
+  already `VERIFIED`, returns the prior result immediately instead of
+  reprocessing — mirrors `record_payment`'s own idempotency-key
+  look-up-and-short-circuit, just keyed by the intent id, which is then
+  passed straight through as `create_idempotency_key` on the real payment
+  insert. On `'FAILED'`, flips the intent to `FAILED` with `failure_reason`
+  and writes a `GATEWAY_PAYMENT_FAILED` audit log entry, returning
+  `{success: false}`. On `'SUCCESS'`: for `hotel_booking`, re-derives the
+  booking and re-sums `room_booking_payments` fresh (never trusts the
+  intent's stored amount alone), inserts a `room_booking_payments` row
+  (`gateway_transaction_id`/`reference_number` = `p_gateway_transaction_id`,
+  `received_by = null`, `create_idempotency_key = p_intent_id`), flips
+  `payment_status` exactly as `record_room_booking_payment` does, credits
+  `add_customer_spend`, and marks the intent `VERIFIED`
+  (`created_booking_payment_id` set); for `restaurant_order`, duplicates
+  `record_payment`'s entire current (`0034`) body after its own payment
+  insert — invoice/order status flip, `deduct_inventory_for_order` once fully
+  paid, the `PAYMENT_RECORDED` notification, `add_customer_spend` — against a
+  `payments` row inserted the same way. Writes a `GATEWAY_PAYMENT_VERIFIED`
+  audit log entry and returns `{success: true, payment_id}`.
+- **`get_order_bill_for_payment(p_order_id, p_payment_token)`** — `anon`,
+  rate-limited 60 calls/60s keyed by `p_order_id`. Requires
+  `orders.customer_payment_token` (minted by `get_customer_order_request_status`,
+  see above). Returns `{status: 'AWAITING_INVOICE'}` if no invoice exists yet,
+  else `{status, invoice_id, invoice_number, total_amount, amount_paid,
+  balance_due, order_status}` (`status` is the invoice's `payment_status`,
+  `amount_paid` a fresh sum of `payments.amount` for that invoice).
+
+See [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md#payment-gateway-integration-0039_payment_gateway_integrationsql)
+for the two new `..._payment_intents` tables and the new
+`gateway_payment_intent_status` enum, and
+[RLS_POLICIES.md](./RLS_POLICIES.md#payment-gateway-room_booking_payment_intents--order_payment_intents)
+for who can read them.
+
 ## Scheduled jobs
 
 Not callable by any client — included here because `0030` is the first thing in
@@ -215,7 +301,8 @@ for the full design. Summary of what's callable vs. internal:
   no grant exists for either, by design (same "internal/maintenance" pattern as
   `write_audit_log`/`recompute_order_totals`). They're called only from inside
   `link_order_to_customer`, `approve_customer_order_request`, `create_room_booking`,
-  `record_payment`, and `record_room_booking_payment`.
+  `record_payment`, `record_room_booking_payment`, and (since `0039`)
+  `verify_and_record_gateway_payment`.
 
 Each RPC is documented inline at its definition in the relevant migration file
 (parameters, return shape, and the invariants it enforces, e.g. status transitions or
@@ -242,7 +329,7 @@ Supabase client and returns typed results:
 | `services/audit.ts` | audit log reads |
 | `services/errorLogs.ts` | reads from `client_error_logs` for the Admin error-log page |
 | `services/customerRequests.ts` | staff side of QR self-ordering — `listPendingCustomerRequests`, `approve_customer_order_request`, `reject_customer_order_request` |
-| `services/customerOrdering.ts` | public/anonymous side of QR self-ordering — `resolve_table_by_qr`, `submit_customer_order_request` (including the `0034` `customerPhone` field), `get_customer_order_request_status`, plus re-exporting `listCategories`/`listMenuItemsWithOptions` from `services/menu.ts` for the public menu browser |
+| `services/customerOrdering.ts` | public/anonymous side of QR self-ordering — `resolve_table_by_qr`, `submit_customer_order_request` (including the `0034` `customerPhone` field), `get_customer_order_request_status` (now also returns the `0039` `payment_token`), plus re-exporting `listCategories`/`listMenuItemsWithOptions` from `services/menu.ts` for the public menu browser. **Not yet updated**: no wrapper exists yet for the new `0039` `get_order_bill_for_payment` anon RPC — a future `services/customerOrdering.ts` (or a new `services/gatewayPayment.ts`) addition, once the online-payment page is built. |
 | `services/hotel.ts` | staff side of the hotel module — `listRooms`, `upsertRoom`, `archiveRoom`, `listBookings`, `listPaymentsForBooking`, `confirmBooking`, `cancelBooking`, `checkInBooking`, `checkOutBooking`, `recordBookingPayment` (the last five wrap `confirm_room_booking`/`cancel_room_booking`/`check_in_room_booking`/`check_out_room_booking`/`record_room_booking_payment`) |
 | `services/publicBooking.ts` | public/anonymous side of the hotel booking site — `getPublicHotelInfo`, `checkRoomAvailability`, `createRoomBooking`, `getRoomBookingStatus`, wrapping the four hotel `anon` RPCs above |
 | `services/publicMenu.ts` | public/anonymous side of the `/menu` page, added `0032` — `getPublicMenu`, wrapping `get_public_menu` |
@@ -252,12 +339,19 @@ Components call these service functions through TanStack Query hooks (queries an
 mutations), so loading/error/caching states are handled consistently across every
 dashboard — and, for the two `customer*` services above, the public ordering page too.
 
+`create_gateway_payment_intent`/`verify_and_record_gateway_payment` (`0039`) are
+deliberately **not** wrapped by any `services/*.ts` file — they're `service_role`
+only, so no browser code (and therefore no `services/` wrapper) can call them at
+all. They're called from the two Edge Functions below instead.
+
 ## Edge Functions
 
 | Function | Purpose |
 |---|---|
 | `create-staff` (`supabase/functions/create-staff`) | Creates an `auth.users` + `profiles` row for a new staff member. Caller must be an active `ADMIN`; the new profile's role must be one of `ADMIN`/`SERVICE`/`RESTRODESK`/`CHEF`/`HOTELDESK`. Runs server-side with the service-role key because `auth.admin.createUser()` is not reachable from the browser client. Deploy with `supabase functions deploy create-staff`. |
 | `admin-change-password` (`supabase/functions/admin-change-password`) | Resets another staff member's password. Caller must be an active `ADMIN`, and the target profile must belong to the caller's own `restaurant_id` (an ADMIN can't reset staff passwords in a different restaurant). Enforces a minimum password length server-side and never logs the password. Runs server-side with the service-role key because `auth.admin.updateUserById()` is not reachable from the browser client; a user's *own* password change (`ChangePasswordDialog`) doesn't need this function and goes through `supabase.auth.updateUser()` directly. Deploy with `supabase functions deploy admin-change-password`. |
+| `gateway-payment-initiate` (`supabase/functions/gateway-payment-initiate`) | Starts an eSewa/Khalti checkout for a hotel booking or a restaurant order's invoice. Called **anonymously** by a guest/customer browser (no `Authorization`/caller-JWT check — the trust boundary is the domain-specific ownership key, `guest_phone` or `orders.customer_payment_token`, which `create_gateway_payment_intent` validates server-side). Builds the service-role client, calls `create_gateway_payment_intent`, then returns a gateway-specific redirect payload (eSewa: signed form-POST fields; Khalti: a server-to-server `pidx`/`payment_url`, or a placeholder redirect while `KHALTI_SECRET_KEY` is unset). Credentials come from `supabase/functions/_shared/paymentGatewayConfig.ts`. Deploy with `supabase functions deploy gateway-payment-initiate`. |
+| `gateway-payment-verify` (`supabase/functions/gateway-payment-verify`) | Verifies an eSewa/Khalti checkout after the gateway redirects the guest's browser back to our own callback page, which calls this function with the callback's query params. Also anonymous, same ownership-key trust boundary (re-enforced inside `verify_and_record_gateway_payment`, not by this function). Performs the gateway's real server-to-server verification call once real credentials exist (eSewa: transaction-status lookup; Khalti: payment lookup), falling back to trusting the callback payload only while credentials are still placeholders. Calls `verify_and_record_gateway_payment` to record the payment (or mark the intent failed) and returns its result. Deploy with `supabase functions deploy gateway-payment-verify`. |
 
 ## Realtime
 
