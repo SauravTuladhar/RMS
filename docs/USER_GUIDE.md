@@ -238,10 +238,10 @@ Today's check-ins and check-outs, and how many bookings are awaiting confirmatio
 with a quick list of those pending bookings and a **Confirm** button right there.
 
 ### Rooms
-Set up the rooms available to book: name, type (private kitchen vs. a cozy room
-with a shared bathroom), description, an optional photo, max guests, and nightly
-rate. **Deactivate** hides a room from the public booking site and the Admin/
-HotelDesk booking form without deleting its booking history.
+Set up the rooms available to book: name, type (attached kitchen with a shared
+toilet, or room-only with a shared toilet), description, an optional photo, max
+guests, and nightly rate. **Deactivate** hides a room from the public booking site
+and the Admin/HotelDesk booking form without deleting its booking history.
 
 ### Bookings
 Every booking, staff-entered or from the public site, shown with its guest, dates,
